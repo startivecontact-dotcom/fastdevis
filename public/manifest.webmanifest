@@ -1,0 +1,11 @@
+{
+  "name": "FastDevis",
+  "short_name": "FastDevis",
+  "description": "Dictez vos devis, ils sont prêts à envoyer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4f46e5",
+  "lang": "fr",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
