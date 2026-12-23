@@ -34,16 +34,18 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
 
   return (
     <main className="page board">
-      <div className="bar">
-        <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
-          <ArrowLeft />
-        </button>
-        <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
-          <Star fill={mine ? 'currentColor' : 'none'} />
-          {mine ? 'Gardé' : 'Garder'}
-        </button>
-      </div>
-      <h1 className="plaque">{stop.name}</h1>
+      <header className="band">
+        <div className="bar">
+          <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
+            <ArrowLeft />
+          </button>
+          <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
+            <Star fill={mine ? 'currentColor' : 'none'} />
+            {mine ? 'Gardé' : 'Garder'}
+          </button>
+        </div>
+        <h1 className="stop-title">{stop.name}</h1>
+      </header>
 
       {dests.length > 1 && (
         <div className="chips" role="group" aria-label="Destinations">
@@ -69,7 +71,9 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
           Chargement des horaires…
         </p>
       )}
-      {board && !list.length && <p className="empty">{all.length ? 'Aucun passage annoncé vers cette destination.' : 'Aucun passage annoncé pour le moment.'}</p>}
+      {board && !list.length && (
+        <p className="empty">{all.length ? 'Aucun passage annoncé vers cette destination.' : 'Aucun passage annoncé pour le moment.'}</p>
+      )}
       {!!list.length && (
         <div className={`displays ${minutesOld >= 4 ? 'stale' : ''}`}>
           <Display line={line} list={list} now={now} infos={infos} max={12} />

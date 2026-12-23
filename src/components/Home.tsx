@@ -13,14 +13,16 @@ function Panel({ stop, line, saved, now, onRemove }: { stop: Stop; line: Line; s
   return (
     <li className="panel">
       <button className="panel-main" onClick={() => go({ stop: stop.id, line: line.id })}>
-        <span className="plaque">{stop.name}</span>
+        <span className="panel-stop">{stop.name}</span>
         {list.length ? (
           <span className="displays">
             <Display line={line} list={list} now={now} infos={infos} max={isRail(line.mode) ? 4 : 2} />
           </span>
         ) : (
           <span className="empty">
-            <Bullet line={line} /> {board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement des horaires…'}</span>
+            <Bullet line={line} />{' '}
+            {board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement des horaires…'}
+          </span>
         )}
       </button>
       {onRemove && (
@@ -90,7 +92,11 @@ export function Home({ network }: { network?: Network }) {
       },
       (e) => {
         setLocating(false)
-        setGeoError(e.code === 1 ? "La position est refusée pour ce site. Autorisez-la dans le navigateur, ou tapez le nom de l'arrêt." : 'Position introuvable. Tapez le nom de l’arrêt.')
+        setGeoError(
+          e.code === 1
+            ? "La position est refusée pour ce site. Autorisez-la dans le navigateur, ou tapez le nom de l'arrêt."
+            : 'Position introuvable. Tapez le nom de l’arrêt.',
+        )
       },
       { timeout: 10_000, maximumAge: 60_000 },
     )
@@ -105,23 +111,25 @@ export function Home({ network }: { network?: Network }) {
 
   return (
     <main className="page home">
-      {!saved.length && !browsing && <h1 className="lead">Combien de temps avant le prochain ?</h1>}
-
-      <div className="search">
-        <Search aria-hidden />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Gare, station ou arrêt"
-          aria-label="Chercher une gare, une station ou un arrêt"
-          autoComplete="off"
-          enterKeyHint="search"
-        />
-        <button onClick={locate} disabled={!network || locating} aria-label="Arrêts autour de moi">
-          <LocateFixed className={locating ? 'spin' : ''} />
-        </button>
-      </div>
+      <header className="band">
+        <p className="brand">Quai</p>
+        {!saved.length && !browsing && <h1 className="lead">Combien de temps avant le prochain ?</h1>}
+        <div className="search">
+          <Search aria-hidden />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Gare, station ou arrêt"
+            aria-label="Chercher une gare, une station ou un arrêt"
+            autoComplete="off"
+            enterKeyHint="search"
+          />
+          <button onClick={locate} disabled={!network || locating} aria-label="Arrêts autour de moi">
+            <LocateFixed className={locating ? 'spin' : ''} />
+          </button>
+        </div>
+      </header>
       {geoError && (
         <p className="notice" role="status">
           {geoError}
@@ -178,7 +186,10 @@ export function Home({ network }: { network?: Network }) {
       )}
 
       {!browsing && <Install />}
-      <p className="foot">Quai est une application indépendante, sans lien avec la RATP ni la SNCF. Données : Île-de-France Mobilités.</p>
+      <p className="foot">
+        Quai est une application indépendante, sans lien avec Île-de-France Mobilités, la RATP ou la SNCF. Horaires et infos trafic : données ouvertes
+        d’Île-de-France Mobilités.
+      </p>
     </main>
   )
 }

@@ -3,7 +3,7 @@
 Le temps d'attente du prochain métro, RER, train, tram ou bus en Île-de-France, en temps réel.
 Application web installable sur l'écran d'accueil, sans compte. Les arrêts gardés restent sur le téléphone.
 
-Projet indépendant, sans lien avec la RATP ni la SNCF. Données : Île-de-France Mobilités.
+Projet indépendant, sans lien avec Île-de-France Mobilités, la RATP ou la SNCF. Données : Île-de-France Mobilités.
 
 ## Mise en ligne (Vercel)
 
