@@ -1,11 +1,17 @@
 {
-  "name": "FastDevis",
-  "short_name": "FastDevis",
-  "description": "Dictez vos devis, ils sont prêts à envoyer.",
+  "name": "Quai",
+  "short_name": "Quai",
+  "description": "Le temps d'attente à vos arrêts, en temps réel.",
+  "lang": "fr",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f8fafc",
-  "theme_color": "#4f46e5",
-  "lang": "fr",
-  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "background_color": "#0f1424",
+  "theme_color": "#0f1424",
+  "categories": ["travel", "navigation"],
+  "icons": [
+    { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icone-pleine-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

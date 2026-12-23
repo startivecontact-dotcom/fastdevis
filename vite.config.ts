@@ -1,23 +1,22 @@
-import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 
-// Serves POST /api/parse (Claude) during `npm run dev`.
-function apiPlugin(): Plugin {
+/** Sert /api/passages pendant `npm run dev`, comme le fait Vercel en ligne. */
+function api(): Plugin {
   return {
-    name: 'fastdevis-api',
+    name: 'api-passages',
     async configureServer(server) {
-      const env = loadEnv(server.config.mode, process.cwd(), '')
-      for (const key of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN']) {
-        if (env[key] && !process.env[key]) process.env[key] = env[key]
-      }
-      const { nodeMiddleware } = await server.ssrLoadModule('/server/parse.ts')
-      server.middlewares.use(nodeMiddleware())
+      const env = loadEnv(server.config.mode, process.cwd(), 'PRIM_')
+      for (const [k, v] of Object.entries(env)) process.env[k] ??= v
+      const { handle } = await server.ssrLoadModule('/server/prim.ts')
+      server.middlewares.use('/api/passages', async (req, res) => {
+        const reply: Response = await handle(new Request(`http://localhost${req.url}`))
+        res.statusCode = reply.status
+        reply.headers.forEach((v, k) => res.setHeader(k, v))
+        res.end(await reply.text())
+      })
     },
   }
 }
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), apiPlugin()],
-  build: { chunkSizeWarningLimit: 1200 },
-})
+export default defineConfig({ plugins: [react(), api()] })
