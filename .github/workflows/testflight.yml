@@ -1,0 +1,47 @@
+# Signe l'application et l'envoie sur TestFlight. À lancer à la main, une fois les 4 secrets Apple enregistrés.
+name: Envoyer sur TestFlight
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  envoyer:
+    runs-on: macos-26
+    timeout-minutes: 40
+    defaults:
+      run: { working-directory: ios }
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+      ISSUER: ${{ secrets.APPLE_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clé Apple
+        env:
+          P8: ${{ secrets.APPLE_KEY_P8 }}
+        run: |
+          for v in TEAM KEY_ID ISSUER P8; do [ -n "${!v}" ] || { echo "::error::Il manque un secret Apple ($v)."; exit 1; }; done
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$P8" > ~/.appstoreconnect/private_keys/AuthKey_"$KEY_ID".p8
+      - name: Archive
+        run: |
+          brew install xcodegen && xcodegen
+          # Signature provisoire : elle garde les autorisations (groupe partagé), l'export signe ensuite avec le certificat Apple.
+          xcodebuild archive -project Quai.xcodeproj -scheme Quai -destination 'generic/platform=iOS' -archivePath build/Quai.xcarchive \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -quiet
+      - name: Signature et envoi
+        run: |
+          cat > build/export.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/Quai.xcarchive -exportOptionsPlist build/export.plist -exportPath build/export \
+            -allowProvisioningUpdates -authenticationKeyPath ~/.appstoreconnect/private_keys/AuthKey_"$KEY_ID".p8 -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          xcrun altool --upload-app -f build/export/Quai.ipa -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+      - name: Effacer la clé
+        if: always()
+        run: rm -rf ~/.appstoreconnect
