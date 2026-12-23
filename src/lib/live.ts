@@ -84,16 +84,6 @@ export function upcoming(board: Board, stop: Stop, line: Line, towards: string[]
   )
 }
 
-export interface Group {
-  dest: string
-  items: Departure[]
-}
-export function groupByDest(list: Departure[]): Group[] {
-  const groups = new Map<string, Departure[]>()
-  for (const d of list) groups.set(d.dest, [...(groups.get(d.dest) ?? []), d])
-  return [...groups].map(([dest, items]) => ({ dest, items }))
-}
-
 const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
 export const hour = (at: number) => clock.format(at)
 

@@ -13,6 +13,7 @@ interface Call {
   AimedDepartureTime?: string
   ArrivalStatus?: string
   DepartureStatus?: string
+  DepartureBoardingActivity?: string
   ArrivalPlatformName?: Val
   DeparturePlatformName?: Val
 }
@@ -50,7 +51,9 @@ export function parseSiri(json: unknown, stop: string, now = Date.now()): Board 
 
     const dest = first(j.DestinationName) ?? first(call.DestinationDisplay) ?? 'Destination non précisée'
     // Un véhicule qui finit ici ne prend personne : on ne l'affiche pas.
+    const cancelled = /cancelled/i.test(`${call.DepartureStatus} ${call.ArrivalStatus}`)
     const leaves = call.ExpectedDepartureTime || call.AimedDepartureTime
+    if (!cancelled && call.DepartureBoardingActivity === 'noBoarding') continue
     if (!leaves && plain(dest) === plain(first(call.StopPointName))) continue
 
     const d: Departure = { line, dest, at }
@@ -61,7 +64,7 @@ export function parseSiri(json: unknown, stop: string, now = Date.now()): Board 
     const mission = first(j.JourneyNote)
     if (mission && /^[A-Z]{4}$/.test(mission)) d.mission = mission
     if (call.VehicleAtStop) d.atStop = true
-    if (/cancelled/i.test(`${call.DepartureStatus} ${call.ArrivalStatus}`)) d.cancelled = true
+    if (cancelled) d.cancelled = true
     departures.push(d)
   }
   departures.sort((a, b) => a.at - b.at)

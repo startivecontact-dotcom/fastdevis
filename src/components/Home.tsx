@@ -3,37 +3,23 @@ import { useDeferredValue, useEffect, useState } from 'react'
 import { ERRORS, sameBoard, setSaved, upcoming, useBoard, useNow, useSaved, type Saved } from '../lib/live.ts'
 import { lineName, type Line, type Network, type Stop } from '../lib/network.ts'
 import { go } from '../lib/route.ts'
-import { Next, WaitText } from './BoardScreen.tsx'
-import { Bullet, Bullets, lineColors } from './Bullet.tsx'
+import { Bullet, Bullets } from './Bullet.tsx'
+import { Display } from './Display.tsx'
 
 function Panel({ stop, line, saved, now, onRemove }: { stop: Stop; line: Line; saved: Saved; now: number; onRemove?: () => void }) {
   const { board, error } = useBoard(stop.id)
   const list = board ? upcoming(board, stop, line, saved.towards, now) : []
-  // Un seul panneau, plusieurs sens : on montre le prochain passage de chacune des deux premières destinations.
-  const dests = [...new Set(list.map((d) => d.dest))].slice(0, 2)
   return (
-    <li className="panel" style={lineColors(line)}>
+    <li className="panel screen">
       <button className="panel-main" onClick={() => go({ stop: stop.id, line: line.id })}>
         <span className="panel-head">
           <Bullet line={line} />
           <span>{stop.name}</span>
         </span>
-        {dests.map((dest) => {
-          const items = list.filter((d) => d.dest === dest)
-          return (
-            <span className="panel-row" key={dest}>
-              <span className="to">
-                <strong>{dest}</strong>
-                <Next items={items.slice(1, 3)} now={now} />
-              </span>
-              <WaitText d={items[0]} now={now} />
-            </span>
-          )
-        })}
-        {!dests.length && (
-          <span className="panel-row">
-            <span>{board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement…'}</span>
-          </span>
+        {list.length ? (
+          <Display line={line} list={list} now={now} max={2} />
+        ) : (
+          <span className="empty">{board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement des horaires…'}</span>
         )}
       </button>
       {onRemove && (

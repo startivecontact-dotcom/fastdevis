@@ -1,24 +1,10 @@
 import { ArrowLeft, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ERRORS, groupByDest, hour, isRail, sameBoard, setSaved, upcoming, useBoard, useNow, useSaved, wait, type Departure } from '../lib/live.ts'
+import { ERRORS, hour, sameBoard, setSaved, upcoming, useBoard, useNow, useSaved } from '../lib/live.ts'
 import { lineName, type Line, type Stop } from '../lib/network.ts'
 import { back } from '../lib/route.ts'
-import { Bullet, lineColors } from './Bullet.tsx'
-
-export function WaitText({ d, now }: { d: Departure; now: number }) {
-  const w = wait(d, now)
-  return (
-    <span className={`wait ${w.unit ? '' : 'word'} ${d.cancelled ? 'cancelled' : ''}`}>
-      {w.big}
-      {w.unit && <small> {w.unit}</small>}
-    </span>
-  )
-}
-
-function Extras({ d }: { d: Departure }) {
-  const parts = [d.platform && `Voie ${d.platform}`, d.mission, d.late && !d.cancelled && `retard ${d.late} min`].filter(Boolean)
-  return parts.length ? <span className="extras">{parts.join(' · ')}</span> : null
-}
+import { Bullet } from './Bullet.tsx'
+import { Clock, Display } from './Display.tsx'
 
 export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
   const { board, error } = useBoard(stop.id)
@@ -47,12 +33,13 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
   const toggleSave = () => setSaved(mine ? saved.filter((s) => s !== mine) : [...saved, { stop: stop.id, line: line.id, towards }])
 
   return (
-    <main className="board">
-      <header style={lineColors(line)}>
+    <main className="board screen">
+      <header>
         <div className="bar">
           <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
             <ArrowLeft />
           </button>
+          <Clock />
           <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
             <Star fill={mine ? 'currentColor' : 'none'} />
             {mine ? 'Gardé' : 'Garder'}
@@ -86,58 +73,16 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
 
       <div className={minutesOld >= 4 ? 'stale' : ''}>
         {!board && !error && (
-          <ul className="rows" aria-busy="true" aria-label="Chargement des horaires">
-            {[0, 1, 2].map((i) => (
-              <li key={i} className="skeleton" />
-            ))}
-          </ul>
+          <p className="empty" aria-busy="true">
+            Chargement des horaires…
+          </p>
         )}
         {board && !list.length && (
           <p className="empty">{all.length ? 'Aucun passage annoncé vers cette destination.' : 'Aucun passage annoncé pour le moment.'}</p>
         )}
-        {isRail(line.mode) ? (
-          <ul className="rows">
-            {list.slice(0, 12).map((d, i) => (
-              <li key={`${d.at}${d.dest}${i}`}>
-                <time>{hour(d.at)}</time>
-                <span className="to">
-                  <strong>{d.dest}</strong>
-                  <Extras d={d} />
-                </span>
-                <WaitText d={d} now={now} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <ul className="rows">
-            {groupByDest(list).map(({ dest, items }) => (
-              <li key={dest}>
-                <span className="to">
-                  <strong>{dest}</strong>
-                  <Next items={items.slice(1, 4)} now={now} />
-                </span>
-                <WaitText d={items[0]} now={now} />
-              </li>
-            ))}
-          </ul>
-        )}
+        <Display line={line} list={list} now={now} max={14} />
       </div>
       {board && !error && <p className="foot">Actualisé à {hour(board.updatedAt)}, données Île-de-France Mobilités</p>}
     </main>
-  )
-}
-
-export function Next({ items, now }: { items: Departure[]; now: number }) {
-  if (!items.length) return null
-  return (
-    <span className="extras">
-      puis{' '}
-      {items
-        .map((d) => {
-          const w = wait(d, now)
-          return w.unit ? `${w.big} min` : w.big.toLowerCase()
-        })
-        .join(', ')}
-    </span>
   )
 }

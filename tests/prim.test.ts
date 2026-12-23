@@ -31,6 +31,7 @@ test('écarte les passages déjà partis, sans heure, et les arrivées au termin
       visit('C01371', 'La Défense', { ExpectedDepartureTime: iso(-5) }),
       visit('C01371', 'La Défense', {}),
       visit('C01371', 'Nation', { ExpectedArrivalTime: iso(4) }),
+      visit('C01376', 'Nation', { ExpectedDepartureTime: iso(4), DepartureBoardingActivity: 'noBoarding' }),
     ),
     '1',
     now,
