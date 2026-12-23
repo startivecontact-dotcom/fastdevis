@@ -2,6 +2,7 @@ import { ArrowLeft, Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { hour, shortDest, upcoming, useBoard, useNow, useSaved } from '../lib/live.ts'
 import { isRail, lineName, type Line, type Network, type Stop } from '../lib/network.ts'
+import { dansApp } from '../lib/natif.ts'
 import { back, go } from '../lib/route.ts'
 import { surAndroid } from '../lib/suivi.ts'
 import { widgetScript } from '../lib/widget.ts'
@@ -189,12 +190,38 @@ export function WidgetScreen({ network, stop, line }: { network?: Network; stop?
         <h1 className="stop-title">Votre widget</h1>
         <p>{chosen ? `${lineName(chosen.line)}, ${chosen.stop.name}` : 'Votre trajet et vos attentes, sans ouvrir l’application'}</p>
       </header>
+      {dansApp ? (
+        <>
+          <ol className="steps">
+            <li>
+              <p>
+                Gardez vos arrêts : ouvrez une ligne et touchez <strong>Garder</strong>. {saved.length ? `Vous en avez ${saved.length}.` : ''}
+              </p>
+            </li>
+            <li>
+              <p>
+                Sur l'écran d'accueil, restez appuyé sur une zone vide, touchez <strong>Modifier</strong>, puis <strong>Ajouter un widget</strong>, et choisissez{' '}
+                <strong>Quai</strong>.
+              </p>
+            </li>
+            <li>
+              <p>
+                Pour changer d'arrêt, restez appuyé sur le widget et touchez <strong>Modifier le widget</strong>.
+              </p>
+            </li>
+          </ol>
+          <p className="soft">Pendant un trajet suivi, le widget montre le transport à prendre, puis l'arrêt où descendre.</p>
+          <button className="button wide" onClick={() => go({ pick: 'arret' })}>
+            Chercher un arrêt
+          </button>
+        </>
+      ) : null}
       {surAndroid && (
         <p className="notice">
           Ce widget est fait pour l'iPhone. Sur Android, ajoutez Quai à l'écran d'accueil depuis le menu de Chrome : vos arrêts s'ouvrent d'un geste.
         </p>
       )}
-      {chosen ? (
+      {dansApp ? null : chosen ? (
         <Setup key={chosen.stop.id + chosen.line.id} stop={chosen.stop} line={chosen.line} initial={chosen.towards} />
       ) : seul ? (
         <Setup initial={[]} />

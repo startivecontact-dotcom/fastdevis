@@ -22,7 +22,7 @@ const store = async (key, res) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url)
   if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return
-  if (e.request.mode === 'navigate') {
+  if (e.request.mode === 'navigate' && url.pathname === '/') {
     e.respondWith(fetch(e.request).then((r) => store('/', r)).catch(() => caches.match('/')))
   } else if (url.pathname.startsWith('/assets/')) {
     e.respondWith(caches.match(e.request).then((hit) => hit ?? fetch(e.request).then((r) => store(e.request, r))))

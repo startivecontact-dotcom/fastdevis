@@ -1,0 +1,92 @@
+# Projet Xcode de l'application Quai, produit par XcodeGen (`xcodegen` dans ce dossier).
+name: Quai
+options:
+  bundleIdPrefix: fr.quaiapp
+  deploymentTarget: { iOS: "17.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    DEVELOPMENT_LANGUAGE: fr
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  Quai:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Commun
+      - Widget/ArretWidget.swift
+      - { path: ../src/widget/suivi.js, buildPhase: resources }
+    dependencies:
+      - target: QuaiWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.quaiapp.quai
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    entitlements:
+      path: App/Quai.entitlements
+      properties:
+        com.apple.security.application-groups: [group.fr.quaiapp.quai]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Quai
+        CFBundleDevelopmentRegion: fr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: { UIColorName: Fond }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIBackgroundModes: [location]
+        NSSupportsLiveActivities: true
+        ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: "Pour trouver les arrêts proches et vous dire où en est votre trajet, même téléphone verrouillé."
+        CFBundleURLTypes:
+          - CFBundleURLName: fr.quaiapp.quai
+            CFBundleURLSchemes: [quai]
+  QuaiWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Commun
+      - { path: ../src/widget/suivi.js, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.quaiapp.quai.widget
+    entitlements:
+      path: Widget/QuaiWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.fr.quaiapp.quai]
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Quai
+        CFBundleDevelopmentRegion: fr
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  QuaiTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: Quai
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: fr.quaiapp.quai.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Quai:
+    build:
+      targets: { Quai: all, QuaiTests: [test] }
+    test:
+      targets: [QuaiTests]
+    archive:
+      config: Release

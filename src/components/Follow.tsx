@@ -2,6 +2,7 @@ import { ArrowLeft, Footprints, Smartphone } from 'lucide-react'
 import type { LineBadge } from '../../server/types.ts'
 import { hour, shortDest } from '../lib/live.ts'
 import { lineName, type Line } from '../lib/network.ts'
+import { dansApp } from '../lib/natif.ts'
 import { back, go } from '../lib/route.ts'
 import { arreter, corrige, lienWidget, surAndroid, useApercu, useSuivi } from '../lib/suivi.ts'
 import { boarding } from '../lib/trips.ts'
@@ -187,7 +188,8 @@ export function Follow() {
         </>
       )}
 
-      {!surAndroid && vue.phase !== 'arrive' && (
+      {dansApp && vue.phase !== 'arrive' && <p className="soft">Vous pouvez verrouiller le téléphone : le trajet continue sur l'écran verrouillé et dans le widget.</p>}
+      {!dansApp && !surAndroid && vue.phase !== 'arrive' && (
         <section className="to-widget">
           <a className="button" href={lienWidget(f)}>
             <Smartphone /> Envoyer au widget

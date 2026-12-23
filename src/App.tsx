@@ -6,6 +6,8 @@ import { Picker } from './components/Picker.tsx'
 import { StopScreen } from './components/StopScreen.tsx'
 import { Trips } from './components/Trips.tsx'
 import { WidgetScreen } from './components/WidgetScreen.tsx'
+import { useSaved } from './lib/live.ts'
+import { dansApp, dire } from './lib/natif.ts'
 import { loadNetwork, type Network } from './lib/network.ts'
 import { go, useRoute } from './lib/route.ts'
 
@@ -13,6 +15,23 @@ export function App() {
   const route = useRoute()
   const [network, setNetwork] = useState<Network>()
   const [failed, setFailed] = useState(false)
+
+  // Les arrêts gardés deviennent les choix proposés par le widget de l'application.
+  const saved = useSaved()
+  useEffect(() => {
+    if (!dansApp || !network) return
+    dire(
+      'panneaux',
+      saved.flatMap((s) => {
+        const stop = network.stop(s.stop)
+        const line = stop?.lines.find((l) => l.id === s.line)
+        if (!stop || !line) return []
+        const ids = line.mode === 'ter' ? stop.lines.filter((l) => l.mode === 'ter').map((l) => l.id) : [line.id]
+        const { id, label, mode, color, text } = line
+        return [{ arret: stop.id, nom: stop.name, ligne: { id, label, mode, color, text }, ids, vers: s.towards }]
+      }),
+    )
+  }, [network, saved])
 
   const load = () => {
     setFailed(false)

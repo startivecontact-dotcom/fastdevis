@@ -2,6 +2,7 @@ import { Clock3, Search, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ERRORS, sameBoard, setSaved, upcoming, useBoard, useInfos, useNow, useSaved, type Saved } from '../lib/live.ts'
 import { isRail, lineName, type Line, type Network, type Stop } from '../lib/network.ts'
+import { dansApp } from '../lib/natif.ts'
 import { go, type Route } from '../lib/route.ts'
 import { useRecents } from '../lib/trips.ts'
 import { Bullet } from './Bullet.tsx'
@@ -52,7 +53,7 @@ function Install() {
     addEventListener('beforeinstallprompt', on)
     return () => removeEventListener('beforeinstallprompt', on)
   }, [])
-  if (matchMedia('(display-mode: standalone)').matches) return null
+  if (dansApp || matchMedia('(display-mode: standalone)').matches) return null
   const ios = /iPhone|iPad/.test(navigator.userAgent)
   if (!event && !ios) return null
   return (
@@ -131,14 +132,14 @@ export function Home({ network, route }: { network?: Network; route: Route }) {
         <button className="promo" onClick={() => go({ widget: true })}>
           <Smartphone />
           <span>
-            <strong>Mettre le widget sur mon iPhone</strong>
+            <strong>{dansApp ? 'Ajouter le widget' : 'Mettre le widget sur mon iPhone'}</strong>
             <span className="soft">Votre trajet et le prochain passage sur l'écran d'accueil.</span>
           </span>
         </button>
         <Install />
         <p className="foot">
           Quai est une application indépendante, sans lien avec Île-de-France Mobilités, la RATP ou la SNCF. Horaires, trajets et infos trafic : données
-          d’Île-de-France Mobilités.
+          d’Île-de-France Mobilités. <a href="/confidentialite.html">Confidentialité</a>
         </p>
       </div>
     </main>

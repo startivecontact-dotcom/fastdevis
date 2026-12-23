@@ -1,6 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { Trip } from '../../server/types.ts'
 import { arretUtile, avancer, corriger, guider, recaler, type Position, type Suivi } from '../widget/suivi.js'
+import { dansApp, dire } from './natif.ts'
 import { useBoard, useNow } from './live.ts'
 import type { Place } from './route.ts'
 
@@ -12,7 +13,8 @@ const recent = (f: Suivi | null) => Math.max(f?.at ?? 0, f?.manual ?? 0, f?.calc
 let suivi: Suivi | null = (() => {
   let garde: Suivi | null = null
   try {
-    garde = valide(JSON.parse(localStorage.getItem(KEY) ?? 'null'))
+    // Dans l'application, c'est elle qui sait où en est le trajet : elle le suit même quand le site dort.
+    garde = valide(JSON.parse((dansApp ? window.__quaiSuivi : localStorage.getItem(KEY)) ?? 'null'))
   } catch {
     /* rien de lisible */
   }
@@ -30,8 +32,9 @@ let suivi: Suivi | null = (() => {
   return garde && garde.trip.end > Date.now() - 3_600_000 ? garde : null
 })()
 
-function poser(f: Suivi | null) {
+function poser(f: Suivi | null, deLApp = false) {
   suivi = f
+  if (!deLApp) dire('suivi', f)
   try {
     if (f) localStorage.setItem(KEY, JSON.stringify(f))
     else localStorage.removeItem(KEY)
@@ -40,6 +43,12 @@ function poser(f: Suivi | null) {
   }
   subs.forEach((l) => l())
 }
+if (dansApp)
+  window.__quaiRecevoir = (json) => {
+    if (json === null) return poser(null, true)
+    const venu = valide(JSON.parse(json))
+    if (venu && suivi && recent(venu) >= recent(suivi)) poser(venu, true)
+  }
 export const suivre = (trip: Trip, to: Place) => poser({ trip, to, step: 0, aboard: false, at: Date.now() })
 export const arreter = () => poser(null)
 export const corrige = (geste: 'monte' | 'suite' | 'rate') => suivi && poser(corriger(suivi, geste, Date.now()))

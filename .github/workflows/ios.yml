@@ -1,0 +1,59 @@
+# Compile l'application iPhone, lance ses tests et photographie ses écrans dans un simulateur.
+name: iPhone
+on:
+  push:
+    paths: ['ios/**', 'src/widget/suivi.js', '.github/workflows/ios.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verifier:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run: { working-directory: ios }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Projet Xcode
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen
+      - name: Simulateur
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=[x for k,v in sorted(json.load(sys.stdin)['devices'].items()) if 'iOS' in k for x in v if x['name'].endswith(' Pro')]
+          print(d[-1]['udid'])")
+          echo "ID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID"
+      - name: Compiler et tester
+        run: |
+          set -o pipefail
+          xcodebuild test -project Quai.xcodeproj -scheme Quai -destination "id=$ID" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee build.log \
+            | grep -E '(error|warning: .*Sendable|Test Case.*(passed|failed)|\*\* )' || true
+          grep -q 'TEST SUCCEEDED' build.log || { grep -E 'error:' build.log | sort -u | head -40 | while read -r l; do echo "::error::$l"; done; tail -30 build.log; exit 1; }
+      - name: Écrans
+        run: |
+          APP=build/Build/Products/Debug-iphonesimulator/Quai.app; B=fr.quaiapp.quai; mkdir -p ecrans
+          xcrun simctl bootstatus "$ID"
+          xcrun simctl install "$ID" "$APP"
+          xcrun simctl privacy "$ID" grant location "$B"
+          xcrun simctl location "$ID" set 48.8472,2.3940
+          photo() { sleep "$2"; xcrun simctl io "$ID" screenshot "ecrans/$1.png"; }
+          lancer() { xcrun simctl launch --terminate-running-process "$ID" "$B" "$@"; }
+          lancer; photo 1-accueil 14
+          lancer -galerie 1; photo 2-widgets 5
+          S=$(curl -sf 'https://fastdevis.vercel.app/api/trajets?de=2.3940;48.8472&vers=63244' | python3 -c "
+          import json,sys,time,base64
+          t=json.load(sys.stdin)['trips'][0]
+          print(base64.b64encode(json.dumps({'trip':t,'to':{'id':'63244','name':'Massy - Palaiseau'},'step':0,'aboard':False,'at':int(time.time()*1000)}).encode()).decode())")
+          lancer -suivi64 "$S" -page 'suivi=1'; photo 3-suivi 12
+          xcrun simctl launch "$ID" com.apple.Preferences; photo 4-ile 6
+          xcrun simctl spawn "$ID" log show --last 2m --predicate 'process == "Quai" AND messageType == error' --style compact 2>/dev/null | tail -20 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ecrans, path: ios/ecrans, if-no-files-found: ignore }
