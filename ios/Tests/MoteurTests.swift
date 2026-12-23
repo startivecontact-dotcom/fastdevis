@@ -40,6 +40,12 @@ final class MoteurTests: XCTestCase {
         XCTAssertTrue(Affichage(fin.vue, vers: "La Défense", maintenant: t0).fini)
     }
 
+    func testGroupeDuProfil() {
+        let profil = Data([0x30, 0x82, 0xFF]) + Data(#"<?xml version="1.0"?><plist version="1.0"><dict><key>Entitlements</key><dict><key>com.apple.security.application-groups</key><array><string>group.fr.quaiapp.quai.ABC123</string></array></dict></dict></plist>"#.utf8) + Data([0x00, 0xFE])
+        XCTAssertEqual(Magasin.groupe(profil: profil), "group.fr.quaiapp.quai.ABC123")
+        XCTAssertNil(Magasin.groupe(profil: Data("rien".utf8)))
+    }
+
     func testEtatIllisible() throws {
         let m = try XCTUnwrap(Moteur())
         XCTAssertNil(m.etape("{abîmé", a: t0))

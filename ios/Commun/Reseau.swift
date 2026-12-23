@@ -28,7 +28,22 @@ enum Site {
 
 /// Mémoire commune à l'application et au widget.
 enum Magasin {
-    private static let d = UserDefaults(suiteName: "group.fr.quaiapp.quai") ?? .standard
+    private static let d = UserDefaults(suiteName: groupe) ?? .standard
+
+    /// Groupe partagé avec le widget. Une installation hors App Store peut le renommer : le profil joint dit alors son vrai nom.
+    private static let groupe: String = {
+        guard let url = Bundle.main.url(forResource: "embedded", withExtension: "mobileprovision"), let data = try? Data(contentsOf: url) else { return parDefaut }
+        return groupe(profil: data) ?? parDefaut
+    }()
+    private static let parDefaut = "group.fr.quaiapp.quai"
+    /// Le profil est un fichier signé qui contient une liste de propriétés en clair.
+    static func groupe(profil: Data) -> String? {
+        guard let debut = profil.range(of: Data("<?xml".utf8)), let fin = profil.range(of: Data("</plist>".utf8), in: debut.lowerBound..<profil.endIndex),
+            let p = try? PropertyListSerialization.propertyList(from: profil.subdata(in: debut.lowerBound..<fin.upperBound), format: nil) as? [String: Any],
+            let droits = p["Entitlements"] as? [String: Any], let groupes = droits["com.apple.security.application-groups"] as? [String]
+        else { return nil }
+        return groupes.first { $0.contains("quaiapp") } ?? groupes.first
+    }
 
     static var suivi: String? {
         get { d.string(forKey: "suivi") }

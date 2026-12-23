@@ -83,3 +83,7 @@ jobs:
             test -f "$b/suivi.js" && test -f "$b/PrivacyInfo.xcprivacy" || { echo "::error::$b est incomplet"; exit 1; }
           done
           du -sh "$A"; plutil -p "$A/Info.plist" | grep -E 'DTSDKName|MinimumOS|CFBundleIdentifier'
+          # Fichier d'installation pour essayer l'app sans compte payant : l'outil d'installation le signe lui-même.
+          mkdir -p build/ipa/Payload && cp -R "$A" build/ipa/Payload/ && (cd build/ipa && zip -qry Quai.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with: { name: Quai-ipa, path: ios/build/ipa/Quai.ipa }
