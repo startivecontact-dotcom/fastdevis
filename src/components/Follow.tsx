@@ -21,7 +21,10 @@ const Big = ({ at, now }: { at: number; now: number }) =>
 
 /** Le prochain transport à prendre, comme sur un écran de quai. */
 function Prochain({ p, vue, now, ensuite }: { p: NonNullable<Vue['prochain']>; vue: Vue; now: number; ensuite?: boolean }) {
-  const puis = vue.suite.filter((t) => t > p.at).slice(0, 3)
+  const apres = vue.suite.filter((t) => t > p.at).slice(0, 3)
+  // Des minutes, sauf si tout est à plus d'une heure : on ne mélange pas minutes et heures.
+  const proches = apres.filter((t) => dans(t, now) <= 59)
+  const puis = proches.length ? `puis ${proches.map((t) => dans(t, now)).join(', ')} min` : apres.length ? `puis ${apres.map(hour).join(', ')}` : ''
   return (
     <div className="now-next">
       <p className="now-line">
@@ -38,7 +41,7 @@ function Prochain({ p, vue, now, ensuite }: { p: NonNullable<Vue['prochain']>; v
           {p.voie && `, voie ${p.voie}`}
           {p.retard > 0 && <em> +{p.retard} min</em>}
           <br />
-          {puis.length ? `puis ${puis.map((t) => (dans(t, now) > 59 ? hour(t) : dans(t, now))).join(', ')}${puis.some((t) => dans(t, now) <= 59) ? ' min' : ''}` : p.direct ? '' : 'horaire prévu'}
+          {puis || (p.direct ? '' : 'horaire prévu')}
         </span>
       </p>
       <p className="now-where">

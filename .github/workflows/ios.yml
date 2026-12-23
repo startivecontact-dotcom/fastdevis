@@ -48,7 +48,7 @@ jobs:
           photo() { sleep "$2"; xcrun simctl io "$ID" screenshot "ecrans/$1.png"; }
           lancer() { xcrun simctl launch --terminate-running-process "$ID" "$B" "$@"; }
           lancer; photo 1-accueil 14
-          lancer -galerie 1; photo 2-widgets 5
+          lancer -galerie 1; photo 2-widgets 20
           S=$(curl -sf 'https://fastdevis.vercel.app/api/trajets?de=2.3940;48.8472&vers=63244' | python3 -c "
           import json,sys,time,base64
           t=json.load(sys.stdin)['trips'][0]
@@ -59,3 +59,27 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ecrans, path: ios/ecrans, if-no-files-found: ignore }
+
+  # Version App Store, sans certificat : vérifie qu'elle compile et garde ses autorisations.
+  archive:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    defaults:
+      run: { working-directory: ios }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dernier Xcode
+        working-directory: .
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|_rc' | sort -V | tail -1)"
+      - run: ./xcodegen.sh
+      - name: Archive
+        run: |
+          xcodebuild archive -project Quai.xcodeproj -scheme Quai -destination 'generic/platform=iOS' -archivePath build/Quai.xcarchive \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES > build.log 2>&1 \
+            || { grep -E 'error' build.log | sort -u | head -20 | while read -r l; do echo "::error::$l"; done; tail -20 build.log; exit 1; }
+          A=build/Quai.xcarchive/Products/Applications/Quai.app
+          for b in "$A" "$A/PlugIns/QuaiWidget.appex"; do
+            codesign -d --entitlements - --xml "$b" 2>/dev/null | grep -q group.fr.quaiapp.quai || { echo "::error::$b a perdu son groupe partagé"; exit 1; }
+            test -f "$b/suivi.js" && test -f "$b/PrivacyInfo.xcprivacy" || { echo "::error::$b est incomplet"; exit 1; }
+          done
+          du -sh "$A"; plutil -p "$A/Info.plist" | grep -E 'DTSDKName|MinimumOS|CFBundleIdentifier'
