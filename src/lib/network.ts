@@ -20,6 +20,7 @@ export interface Stop {
 export interface Network {
   stops: Stop[]
   stop(id: string): Stop | undefined
+  line(id: string): Line | undefined
   search(query: string): Stop[]
   near(lat: number, lon: number): { stop: Stop; meters: number }[]
 }
@@ -57,6 +58,7 @@ const WEIGHT: Record<Mode, number> = { metro: 40, rer: 40, train: 30, tram: 20, 
 export function buildNetwork(raw: RawNetwork): Network {
   const lines = raw.lines.map(([id, label, mode, color, text, night]): Line => ({ id, label, mode, color: `#${color}`, text: `#${text}`, night: !!night }))
   const stops = raw.stops.map(([id, name, town, lat, lon, ls]): Stop => ({ id: String(id), name, town, lat, lon, lines: ls.map((i) => lines[i]) }))
+  const lineById = new Map(lines.map((l) => [l.id, l]))
   const byId = new Map(stops.map((s) => [s.id, s]))
   const keys = stops.map((s) => ({ name: normalize(s.name), all: normalize(`${s.name} ${s.town}`) }))
   const weight = stops.map((s) => Math.max(...s.lines.map((l) => WEIGHT[l.mode])) + Math.min(s.lines.length, 15))
@@ -64,6 +66,7 @@ export function buildNetwork(raw: RawNetwork): Network {
   return {
     stops,
     stop: (id) => byId.get(id),
+    line: (id) => lineById.get(id),
     search(query) {
       const q = normalize(query)
       if (q.length < 2) return []

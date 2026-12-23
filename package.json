@@ -11,6 +11,7 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
     "@fontsource/pt-sans": "^5.3.1",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",

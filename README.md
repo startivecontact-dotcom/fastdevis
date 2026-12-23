@@ -1,7 +1,7 @@
 # Quai
 
 Le temps d'attente du prochain métro, RER, train, tram ou bus en Île-de-France, en temps réel.
-Application web installable sur l'écran d'accueil, sans compte. Les arrêts gardés restent sur le téléphone.
+Calcule aussi les trajets (arrêt, adresse ou lieu) avec le calculateur officiel. Application web installable sur l'écran d'accueil, sans compte. Les arrêts gardés restent sur le téléphone.
 
 Projet indépendant, sans lien avec Île-de-France Mobilités, la RATP ou la SNCF. Données : Île-de-France Mobilités.
 
@@ -11,7 +11,7 @@ Projet indépendant, sans lien avec Île-de-France Mobilités, la RATP ou la SNC
 2. Dans Vercel : Settings, Environment Variables, ajouter `PRIM_API_KEY`.
 3. Relancer un déploiement pour que la clé soit prise en compte.
 
-La clé reste côté serveur (`api/passages.ts` pour les horaires, `api/infos.ts` pour les infos trafic). Le CDN garde chaque réponse 40 s et la partage entre tous les
+La clé reste côté serveur (`api/passages.ts` pour les horaires, `api/infos.ts` pour les infos trafic, `api/trajets.ts` et `api/lieux.ts` pour les itinéraires). Le CDN garde chaque réponse 40 s et la partage entre tous les
 visiteurs d'un même arrêt. Le quota d'une clé récente serait de 1 000 appels par jour : c'est la première limite
 à faire relever auprès d'Île-de-France Mobilités si le site est fréquenté.
 

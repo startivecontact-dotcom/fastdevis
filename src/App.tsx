@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { BoardScreen } from './components/BoardScreen.tsx'
 import { Home } from './components/Home.tsx'
+import { Picker } from './components/Picker.tsx'
 import { StopScreen } from './components/StopScreen.tsx'
+import { Trips } from './components/Trips.tsx'
 import { loadNetwork, type Network } from './lib/network.ts'
 import { go, useRoute } from './lib/route.ts'
 
@@ -28,6 +30,9 @@ export function App() {
       </main>
     )
 
+  if (route.pick) return <Picker key={route.pick} route={route} network={network} />
+  if (route.to) return <Trips route={route} />
+
   const stop = route.stop ? network?.stop(route.stop) : undefined
   const line = stop?.lines.find((l) => l.id === route.line)
 
@@ -35,7 +40,7 @@ export function App() {
     return (
       <main className="page message">
         <p>Cet arrêt n'existe pas ou plus.</p>
-        <button className="button" onClick={() => go({})}>
+        <button className="button" onClick={() => go({ pick: 'arret' })}>
           Chercher un arrêt
         </button>
       </main>
@@ -43,5 +48,5 @@ export function App() {
   if (route.stop && !network) return <main className="page" aria-busy="true" />
   if (stop && line) return <BoardScreen key={stop.id + line.id} stop={stop} line={line} />
   if (stop) return <StopScreen stop={stop} />
-  return <Home network={network} />
+  return <Home network={network} route={route} />
 }

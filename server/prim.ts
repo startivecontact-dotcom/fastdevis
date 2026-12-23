@@ -1,6 +1,6 @@
 /** Temps réel : interroge l'API officielle PRIM et n'en garde que l'utile. */
 
-import type { Board, Departure, Infos } from './types.ts'
+import type { Board, Departure, FoundPlace, Infos, Trip } from './types.ts'
 
 type Val = { value?: string }
 interface Call {
@@ -73,7 +73,7 @@ export function parseSiri(json: unknown, stop: string, now = Date.now()): Board 
 
 export interface Reply {
   status: number
-  body: Board | Infos | { error: string }
+  body: Board | Infos | { trips: Trip[] } | { places: FoundPlace[] } | { error: string }
   cache: string
 }
 export const fail = (status: number, error: string, seconds = 0): Reply => ({
@@ -84,7 +84,7 @@ export const fail = (status: number, error: string, seconds = 0): Reply => ({
 export const send = ({ status, body, cache }: Reply) => Response.json(body, { status, headers: { 'Cache-Control': cache } })
 
 /** Appelle PRIM avec la clé du serveur ; toute erreur devient une réponse prête à renvoyer. */
-export async function prim(path: string): Promise<Response | Reply> {
+export async function prim(path: string, accept: number[] = []): Promise<Response | Reply> {
   const key = process.env.PRIM_API_KEY?.trim()
   if (!key) return fail(503, 'cle_absente')
   try {
@@ -92,7 +92,7 @@ export async function prim(path: string): Promise<Response | Reply> {
       headers: { apikey: key, Accept: 'application/json', 'Accept-Language': 'fr' },
       signal: AbortSignal.timeout(9000),
     })
-    if (res.ok) return res
+    if (res.ok || accept.includes(res.status)) return res
     console.error('PRIM', res.status, path)
     if (res.status === 401 || res.status === 403) return fail(502, 'cle_refusee', 30)
     if (res.status === 429) return fail(429, 'quota', 60)

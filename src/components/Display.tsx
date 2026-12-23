@@ -82,7 +82,7 @@ function Station({ line, list, now, infos }: Common & { list: Departure[] }) {
                 {soon ? w.spoken : w.text}
               </span>
               <span className="side">
-                {d.platform && <span>voie {d.platform}</span>}
+                {d.platform && !d.cancelled && <span>voie {d.platform}</span>}
                 {d.late && !d.cancelled && <em>+{d.late} min</em>}
               </span>
             </span>

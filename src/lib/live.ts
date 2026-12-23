@@ -62,14 +62,20 @@ export function useBoard(stop: string): State {
   return useSyncExternalStore(subscribe, () => states.get(stop) ?? EMPTY)
 }
 
-/** Infos trafic utiles à cet arrêt ; null si elles ne sont pas disponibles. */
-export function useInfos(stop: Stop, line: Line): Info[] | null {
+/** Infos trafic en cours sur une ligne ; null si elles ne sont pas disponibles. */
+export function useInfosOf(line: string): Info[] | null {
   usePolling(refreshInfos)
   const all = useSyncExternalStore(subscribe, () => infos)
+  return all && (all[line] ?? [])
+}
+
+/** Celles qui concernent aussi cet arrêt, les plus proches d'abord. */
+export function useInfos(stop: Stop, line: Line): Info[] | null {
+  const all = useInfosOf(line.id)
   if (!all) return null
   const here = normalize(stop.name)
   const mine = (i: Info) => !!i.stops?.some((s) => normalize(s) === here)
-  return (all[line.id] ?? []).filter((i) => !i.stops || mine(i)).sort((a, b) => Number(mine(b)) - Number(mine(a)) || b.level - a.level)
+  return all.filter((i) => !i.stops || mine(i)).sort((a, b) => Number(mine(b)) - Number(mine(a)) || b.level - a.level)
 }
 
 export function useNow() {

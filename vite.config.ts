@@ -8,7 +8,7 @@ function api(): Plugin {
     async configureServer(server) {
       const env = loadEnv(server.config.mode, process.cwd(), 'PRIM_')
       for (const [k, v] of Object.entries(env)) process.env[k] ??= v
-      for (const name of ['passages', 'infos'])
+      for (const name of ['passages', 'infos', 'trajets', 'lieux'])
         server.middlewares.use(`/api/${name}`, async (req, res) => {
           const { GET } = await server.ssrLoadModule(`/api/${name}.ts`)
           const reply: Response = await GET(new Request(`http://localhost${req.originalUrl}`))
