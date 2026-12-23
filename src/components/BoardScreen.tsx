@@ -1,8 +1,8 @@
-import { ArrowLeft, Star } from 'lucide-react'
+import { ArrowLeft, Smartphone, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ERRORS, hour, sameBoard, setSaved, shortDest, upcoming, useBoard, useInfos, useNow, useSaved } from '../lib/live.ts'
 import { lineName, type Line, type Stop } from '../lib/network.ts'
-import { back } from '../lib/route.ts'
+import { back, go } from '../lib/route.ts'
 import { Display } from './Display.tsx'
 
 export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
@@ -39,10 +39,16 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
           <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
             <ArrowLeft />
           </button>
+          <span className="tools">
+          <button className="save" onClick={() => go({ stop: stop.id, line: line.id, widget: true })}>
+            <Smartphone />
+            Widget
+          </button>
           <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
             <Star fill={mine ? 'currentColor' : 'none'} />
             {mine ? 'Gardé' : 'Garder'}
           </button>
+          </span>
         </div>
         <h1 className="stop-title">{stop.name}</h1>
       </header>

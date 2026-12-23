@@ -4,6 +4,7 @@ import { Home } from './components/Home.tsx'
 import { Picker } from './components/Picker.tsx'
 import { StopScreen } from './components/StopScreen.tsx'
 import { Trips } from './components/Trips.tsx'
+import { WidgetScreen } from './components/WidgetScreen.tsx'
 import { loadNetwork, type Network } from './lib/network.ts'
 import { go, useRoute } from './lib/route.ts'
 
@@ -46,6 +47,7 @@ export function App() {
       </main>
     )
   if (route.stop && !network) return <main className="page" aria-busy="true" />
+  if (route.widget) return <WidgetScreen network={network} stop={stop} line={line} />
   if (stop && line) return <BoardScreen key={stop.id + line.id} stop={stop} line={line} />
   if (stop) return <StopScreen stop={stop} />
   return <Home network={network} route={route} />

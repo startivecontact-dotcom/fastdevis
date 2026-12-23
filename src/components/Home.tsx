@@ -1,4 +1,4 @@
-import { Clock3, Search, X } from 'lucide-react'
+import { Clock3, Search, Smartphone, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { ERRORS, sameBoard, setSaved, upcoming, useBoard, useInfos, useNow, useSaved, type Saved } from '../lib/live.ts'
 import { isRail, lineName, type Line, type Network, type Stop } from '../lib/network.ts'
@@ -126,6 +126,13 @@ export function Home({ network, route }: { network?: Network; route: Route }) {
           <Search /> {panels.length ? 'Voir un autre arrêt' : 'Chercher un arrêt'}
         </button>
 
+        <button className="promo" onClick={() => go({ widget: true })}>
+          <Smartphone />
+          <span>
+            <strong>Mettre le widget sur mon iPhone</strong>
+            <span className="soft">Le prochain passage sur l'écran d'accueil, avec le compte à rebours.</span>
+          </span>
+        </button>
         <Install />
         <p className="foot">
           Quai est une application indépendante, sans lien avec Île-de-France Mobilités, la RATP ou la SNCF. Horaires, trajets et infos trafic : données

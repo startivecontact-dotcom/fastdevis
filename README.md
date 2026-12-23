@@ -15,6 +15,11 @@ La clé reste côté serveur (`api/passages.ts` pour les horaires, `api/infos.ts
 visiteurs d'un même arrêt. Le quota d'une clé récente serait de 1 000 appels par jour : c'est la première limite
 à faire relever auprès d'Île-de-France Mobilités si le site est fréquenté.
 
+## Widget iPhone
+
+`src/widget/quai.js` est un script pour l'application gratuite Scriptable. La page `/?widget=1` le règle sur un arrêt et
+donne les étapes d'installation. Le widget appelle le site : si son adresse change, il faut le recopier.
+
 ## Développement
 
 ```bash
