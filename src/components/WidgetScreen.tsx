@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { hour, shortDest, upcoming, useBoard, useNow, useSaved } from '../lib/live.ts'
 import { isRail, lineName, type Line, type Network, type Stop } from '../lib/network.ts'
 import { back, go } from '../lib/route.ts'
+import { surAndroid } from '../lib/suivi.ts'
 import { widgetScript } from '../lib/widget.ts'
 import { Bullet } from './Bullet.tsx'
 
@@ -95,11 +96,11 @@ function Copier({ script }: { script: string }) {
   )
 }
 
-function Setup({ stop, line, initial }: { stop: Stop; line: Line; initial: string[] }) {
-  const { board } = useBoard(stop.id)
+function Setup({ stop, line, initial }: { stop?: Stop; line?: Line; initial: string[] }) {
+  const { board } = useBoard(stop?.id ?? '')
   const now = useNow()
   const [towards, setTowards] = useState(initial)
-  const dests = [...new Set([...towards, ...(board ? upcoming(board, stop, line, [], now) : []).map((d) => d.dest)])].sort((a, b) => a.localeCompare(b, 'fr'))
+  const dests = [...new Set([...towards, ...(board && stop && line ? upcoming(board, stop, line, [], now) : []).map((d) => d.dest)])].sort((a, b) => a.localeCompare(b, 'fr'))
   return (
     <>
       {dests.length > 1 && (
@@ -114,7 +115,13 @@ function Setup({ stop, line, initial }: { stop: Stop; line: Line; initial: strin
           ))}
         </div>
       )}
-      <Preview stop={stop} line={line} towards={towards} />
+      {stop && line && <Preview stop={stop} line={line} towards={towards} />}
+      <p className="soft state">
+        Pendant un trajet, le widget affiche le transport à prendre, puis l'arrêt où descendre.{stop && ' Le reste du temps, il affiche cet arrêt.'}
+      </p>
+      <p className="soft">
+        <strong>Déjà installé ?</strong> Remplacez l'ancien script par celui-ci (étapes 2 et 3) : il est nouveau.
+      </p>
       <h2 className="steps-title">L'installer sur iPhone</h2>
       <ol className="steps">
         <li>
@@ -126,13 +133,13 @@ function Setup({ stop, line, initial }: { stop: Stop; line: Line; initial: strin
           </a>
         </li>
         <li>
-          <p>Copiez votre widget, déjà réglé sur cet arrêt.</p>
+          <p>Copiez votre widget{stop && ', déjà réglé sur cet arrêt'}.</p>
           <Copier script={widgetScript(stop, line, towards)} />
         </li>
         <li>
           <p>
-            Dans Scriptable, touchez <strong>+</strong> en haut à droite, collez, puis touchez <strong>▶</strong> : l'aperçu apparaît. Touchez{' '}
-            <strong>Done</strong>.
+            Dans Scriptable, touchez <strong>+</strong> en haut à droite et collez. Touchez le titre du script et nommez-le exactement <strong>Quai</strong> : c'est ce nom qui
+            lui permet de recevoir vos trajets. Touchez <strong>▶</strong>, acceptez la position, puis <strong>Done</strong>.
           </p>
           <a className="button light-blue" href="scriptable:///add">
             Ouvrir Scriptable
@@ -146,13 +153,18 @@ function Setup({ stop, line, initial }: { stop: Stop; line: Line; initial: strin
         </li>
         <li>
           <p>
-            Restez appuyé sur le widget, touchez <strong>Modifier le widget</strong>, puis choisissez votre script dans <strong>Script</strong>.
+            Restez appuyé sur le widget, touchez <strong>Modifier le widget</strong>, puis choisissez <strong>Quai</strong> dans <strong>Script</strong>.
+          </p>
+        </li>
+        <li>
+          <p>
+            Pour chaque trajet : touchez <strong>Suivre ce trajet</strong>, puis <strong>Envoyer au widget</strong>.
           </p>
         </li>
       </ol>
       <p className="soft">
         Il marche aussi sur l'écran verrouillé. Le compte à rebours avance tout seul ; l'iPhone recharge les horaires quand il le décide, en général toutes les
-        quelques minutes. Pour l'heure exacte à la seconde, touchez le widget : il ouvre l'écran en direct.
+        quelques minutes. En sous-sol, il se fie surtout à l'heure. Pour l'heure exacte à la seconde, touchez le widget : il ouvre l'écran en direct.
       </p>
     </>
   )
@@ -160,13 +172,13 @@ function Setup({ stop, line, initial }: { stop: Stop; line: Line; initial: strin
 
 export function WidgetScreen({ network, stop, line }: { network?: Network; stop?: Stop; line?: Line }) {
   const saved = useSaved()
+  const [seul, setSeul] = useState(false)
   const choices = saved.flatMap((s) => {
     const st = network?.stop(s.stop)
     const l = st?.lines.find((x) => x.id === s.line)
     return st && l ? [{ s, stop: st, line: l }] : []
   })
   const chosen = stop && line ? { stop, line, towards: saved.find((s) => s.stop === stop.id && s.line === line.id)?.towards ?? [] } : undefined
-  const android = /Android/.test(navigator.userAgent)
 
   return (
     <main className="page">
@@ -175,18 +187,20 @@ export function WidgetScreen({ network, stop, line }: { network?: Network; stop?
           <ArrowLeft />
         </button>
         <h1 className="stop-title">Votre widget</h1>
-        <p>{chosen ? `${lineName(chosen.line)}, ${chosen.stop.name}` : 'Le temps d’attente sans ouvrir l’application'}</p>
+        <p>{chosen ? `${lineName(chosen.line)}, ${chosen.stop.name}` : 'Votre trajet et vos attentes, sans ouvrir l’application'}</p>
       </header>
-      {android && (
+      {surAndroid && (
         <p className="notice">
           Ce widget est fait pour l'iPhone. Sur Android, ajoutez Quai à l'écran d'accueil depuis le menu de Chrome : vos arrêts s'ouvrent d'un geste.
         </p>
       )}
       {chosen ? (
         <Setup key={chosen.stop.id + chosen.line.id} stop={chosen.stop} line={chosen.line} initial={chosen.towards} />
+      ) : seul ? (
+        <Setup initial={[]} />
       ) : (
         <>
-          <p className="ask">Pour quel arrêt ?</p>
+          <p className="ask">Quel arrêt afficher entre vos trajets ?</p>
           <ul className="rows">
             {choices.map((c) => (
               <li key={c.s.stop + c.s.line}>
@@ -200,6 +214,9 @@ export function WidgetScreen({ network, stop, line }: { network?: Network; stop?
           {!choices.length && <p className="soft">Choisissez un arrêt et une ligne, puis touchez « Widget » en haut de son écran.</p>}
           <button className="button wide" onClick={() => go({ pick: 'arret' })}>
             Chercher un arrêt
+          </button>
+          <button className="link" onClick={() => setSeul(true)}>
+            Aucun, seulement mes trajets
           </button>
         </>
       )}

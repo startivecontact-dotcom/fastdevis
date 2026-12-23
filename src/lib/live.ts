@@ -29,6 +29,7 @@ async function poll(key: string, url: string, period: number, store: (ok: boolea
 }
 
 const refresh = (stop: string) =>
+  stop &&
   poll(stop, `/api/passages?arret=${stop}`, PERIOD, (ok, body: never) => {
     states.set(stop, ok ? { board: body } : { board: states.get(stop)?.board, error: (body as { error: string }).error })
   })

@@ -6,6 +6,7 @@ import { go, type Route } from '../lib/route.ts'
 import { useRecents } from '../lib/trips.ts'
 import { Bullet } from './Bullet.tsx'
 import { Display } from './Display.tsx'
+import { EnCours } from './Follow.tsx'
 import { Planner } from './Planner.tsx'
 import { Scene } from './Scene.tsx'
 
@@ -92,6 +93,7 @@ export function Home({ network, route }: { network?: Network; route: Route }) {
       </header>
       <div className="page">
         <Planner route={route} />
+        <EnCours />
         {!!recents.length && (
           <div className="chips recents" role="group" aria-label="Destinations récentes">
             {recents.map((r) => (
@@ -130,7 +132,7 @@ export function Home({ network, route }: { network?: Network; route: Route }) {
           <Smartphone />
           <span>
             <strong>Mettre le widget sur mon iPhone</strong>
-            <span className="soft">Le prochain passage sur l'écran d'accueil, avec le compte à rebours.</span>
+            <span className="soft">Votre trajet et le prochain passage sur l'écran d'accueil.</span>
           </span>
         </button>
         <Install />

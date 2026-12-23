@@ -45,6 +45,8 @@ export interface Leg {
   end: number
   /** distance à pied, en mètres */
   meters?: number
+  /** point d'arrivée de l'étape : [latitude, longitude] */
+  pos?: [number, number]
   /** absent : trajet à pied */
   ride?: {
     line: LineBadge
@@ -53,7 +55,7 @@ export interface Leg {
     /** zone de correspondance de l'arrêt de départ, pour ouvrir ses prochains passages */
     stop?: string
     /** arrêts desservis, départ et arrivée compris */
-    stops: { name: string; at: number }[]
+    stops: { name: string; at: number; pos?: [number, number] }[]
     late?: number
     /** où monter pour être bien placé à la descente */
     board?: ('front' | 'middle' | 'back')[]

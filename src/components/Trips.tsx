@@ -1,7 +1,8 @@
-import { ArrowLeft, ChevronDown, Footprints, RotateCw } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Footprints, Navigation, RotateCw } from 'lucide-react'
 import { useEffect } from 'react'
 import { ERRORS, hour, shortDest, useInfosOf, useNow } from '../lib/live.ts'
 import { lineName, type Line } from '../lib/network.ts'
+import { suivre } from '../lib/suivi.ts'
 import { back, go, HERE, type Route } from '../lib/route.ts'
 import {
   boarding,
@@ -236,6 +237,17 @@ function Itinerary({ trip, route, now }: { trip: Trip; route: Route; now: number
         </p>
         <Strip trip={trip} />
         <p>{facts.join(' · ')}</p>
+        <div className="actions">
+          <button
+            className="button"
+            onClick={() => {
+              suivre(trip, route.to!)
+              go({ follow: true })
+            }}
+          >
+            <Navigation /> Suivre ce trajet
+          </button>
+        </div>
       </header>
       <p className="ask">{left > 59 ? `Partez à ${hour(trip.start)}` : left > 0 ? `Partez dans ${left} min` : left > -2 ? 'Partez maintenant' : `Départ prévu à ${hour(trip.start)}`}</p>
       <ol className="legs">

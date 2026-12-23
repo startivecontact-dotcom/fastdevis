@@ -4,12 +4,16 @@ import type { FoundPlace, Leg, LineBadge, Trip } from './types.ts'
 
 const NAV = '/marketplace/v2/navitia'
 
+interface Coord {
+  lat: string
+  lon: string
+}
 interface Point {
   name?: string
-  stop_point?: { name?: string; stop_area?: { id?: string; name?: string } }
-  stop_area?: { id?: string; name?: string }
-  address?: { name?: string; house_number?: number; administrative_regions?: Region[] }
-  poi?: { name?: string }
+  stop_point?: { name?: string; coord?: Coord; stop_area?: { id?: string; name?: string } }
+  stop_area?: { id?: string; name?: string; coord?: Coord }
+  address?: { name?: string; coord?: Coord; house_number?: number; administrative_regions?: Region[] }
+  poi?: { name?: string; coord?: Coord }
 }
 interface Region {
   name: string
@@ -27,7 +31,7 @@ interface Section {
   to?: Point
   display_informations?: { commercial_mode?: string; code?: string; color?: string; text_color?: string; direction?: string; headsign?: string }
   links?: { type: string; id: string }[]
-  stop_date_times?: { departure_date_time: string; arrival_date_time: string; stop_point: { name: string } }[]
+  stop_date_times?: { departure_date_time: string; arrival_date_time: string; stop_point: { name: string; coord?: Coord } }[]
   best_boarding_positions?: ('front' | 'middle' | 'back')[]
   geojson?: { properties?: { length?: number }[] }
 }
@@ -47,6 +51,8 @@ export function fromParis(s: string): number {
 }
 
 const place = (p?: Point) => p?.stop_point?.name ?? p?.stop_area?.name ?? p?.poi?.name ?? (p?.name ?? '').replace(/ \([^)]*\)$/, '')
+/** Coordonnées à la dizaine de mètres près. */
+const coord = (c?: Coord) => (c ? { pos: [+(+c.lat).toFixed(4), +(+c.lon).toFixed(4)] as [number, number] } : {})
 const areaId = (p?: Point) => (p?.stop_point?.stop_area?.id ?? p?.stop_area?.id)?.match(/IDFM:(\d+)$/)?.[1]
 
 function mode(name = '', code = ''): LineBadge['mode'] {
@@ -61,7 +67,8 @@ function mode(name = '', code = ''): LineBadge['mode'] {
 }
 
 function leg(s: Section): Leg | null {
-  const base = { from: place(s.from), to: place(s.to), start: fromParis(s.departure_date_time), end: fromParis(s.arrival_date_time) }
+  const end = s.to?.stop_point ?? s.to?.address ?? s.to?.poi ?? s.to?.stop_area
+  const base = { from: place(s.from), to: place(s.to), ...coord(end?.coord), start: fromParis(s.departure_date_time), end: fromParis(s.arrival_date_time) }
   if (s.type === 'public_transport' || s.type === 'on_demand_transport') {
     const di = s.display_informations ?? {}
     const late = s.base_departure_date_time ? Math.round((base.start - fromParis(s.base_departure_date_time)) / 60_000) : 0
@@ -78,7 +85,7 @@ function leg(s: Section): Leg | null {
         dest: (di.direction ?? di.headsign ?? '').replace(/ \([^)]*\)$/, ''),
         ...(/^[A-Z]{4}$/.test(di.headsign ?? '') && { mission: di.headsign }),
         ...(areaId(s.from) && { stop: areaId(s.from) }),
-        stops: (s.stop_date_times ?? []).map((t) => ({ name: t.stop_point.name, at: fromParis(t.departure_date_time || t.arrival_date_time) })),
+        stops: (s.stop_date_times ?? []).map((t) => ({ name: t.stop_point.name, at: fromParis(t.departure_date_time || t.arrival_date_time), ...coord(t.stop_point.coord) })),
         ...(late >= 2 && { late }),
         ...(s.best_boarding_positions?.length && { board: s.best_boarding_positions }),
       },

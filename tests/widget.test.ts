@@ -2,10 +2,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-test('le script du widget est valide et garde son emplacement de réglage', () => {
-  const source = readFileSync(new URL('../src/widget/quai.js', import.meta.url), 'utf8')
-  assert.equal(source.split('const REGLAGE = {}').length, 2)
+const read = (f: string) => readFileSync(new URL(`../src/widget/${f}`, import.meta.url), 'utf8')
+
+test('le script assemblé du widget est valide', () => {
+  const source = read('quai.js')
   assert.ok(source.startsWith('// Variables used by Scriptable.'))
+  for (const slot of ['const REGLAGE = {}', '// [suivi.js]']) assert.equal(source.split(slot).length, 2, slot)
+  const engine = read('suivi.js').replace(/^export /gm, '')
+  assert.doesNotMatch(engine, /^\s*(import|export)\b/m)
   const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor
-  assert.doesNotThrow(() => new AsyncFunction(source))
+  assert.doesNotThrow(() => new AsyncFunction(source.replace('// [suivi.js]', () => engine)))
 })

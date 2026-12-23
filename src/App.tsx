@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BoardScreen } from './components/BoardScreen.tsx'
+import { Follow } from './components/Follow.tsx'
 import { Home } from './components/Home.tsx'
 import { Picker } from './components/Picker.tsx'
 import { StopScreen } from './components/StopScreen.tsx'
@@ -32,6 +33,7 @@ export function App() {
     )
 
   if (route.pick) return <Picker key={route.pick} route={route} network={network} />
+  if (route.follow) return <Follow />
   if (route.to) return <Trips route={route} />
 
   const stop = route.stop ? network?.stop(route.stop) : undefined

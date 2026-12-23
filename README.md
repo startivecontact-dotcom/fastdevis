@@ -15,10 +15,16 @@ La clé reste côté serveur (`api/passages.ts` pour les horaires, `api/infos.ts
 visiteurs d'un même arrêt. Le quota d'une clé récente serait de 1 000 appels par jour : c'est la première limite
 à faire relever auprès d'Île-de-France Mobilités si le site est fréquenté.
 
+## Suivi d'un trajet
+
+`src/widget/suivi.js` dit où en est le voyageur (position, ou heure prévue sans GPS), quel transport il prend ensuite et
+quand recalculer. Le même fichier sert au site (`/?suivi=1`) et au widget. La position reste sur le téléphone, sauf pour
+calculer un trajet (arrondie à 10 m environ).
+
 ## Widget iPhone
 
 `src/widget/quai.js` est un script pour l'application gratuite Scriptable. La page `/?widget=1` le règle sur un arrêt et
-donne les étapes d'installation. Le widget appelle le site : si son adresse change, il faut le recopier.
+donne les étapes d'installation. Le script doit s'appeler « Quai » : le site lui envoie les trajets par `scriptable:///run/Quai`. Le widget appelle le site : si son adresse change, il faut le recopier.
 
 ## Développement
 

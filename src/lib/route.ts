@@ -22,6 +22,8 @@ export interface Route {
   pick?: Pick
   /** réglage du widget de téléphone */
   widget?: boolean
+  /** trajet suivi en direct */
+  follow?: boolean
 }
 
 const listeners = new Set<() => void>()
@@ -45,6 +47,7 @@ function parse(search: string): Route {
     arrive: p.get('sens') === 'arrivee' || undefined,
     trip: p.get('trajet') ?? undefined,
     widget: p.has('widget') || undefined,
+    follow: p.has('suivi') || undefined,
     pick: pick === 'de' || pick === 'vers' || pick === 'arret' ? pick : undefined,
   }
 }
@@ -75,6 +78,7 @@ export function go(r: Route, replace = false) {
   if (r.trip) p.set('trajet', r.trip)
   if (r.pick) p.set('choisir', r.pick)
   if (r.widget) p.set('widget', '1')
+  if (r.follow) p.set('suivi', '1')
   const qs = p.toString()
   const url = qs ? `/?${qs}` : '/'
   if (replace) history.replaceState(history.state, '', url)
