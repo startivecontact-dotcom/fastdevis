@@ -47,14 +47,15 @@ jobs:
           xcrun simctl location "$ID" set 48.8472,2.3940
           photo() { sleep "$2"; xcrun simctl io "$ID" screenshot "ecrans/$1.png"; }
           lancer() { xcrun simctl launch --terminate-running-process "$ID" "$B" "$@"; }
-          lancer; photo 1-accueil 14
-          lancer -galerie 1; photo 2-widgets 20
+          lancer; photo 1-accueil 50
+          lancer -galerie 1; photo 2-widgets 25
           S=$(curl -sf 'https://fastdevis.vercel.app/api/trajets?de=2.3940;48.8472&vers=63244' | python3 -c "
           import json,sys,time,base64
           t=json.load(sys.stdin)['trips'][0]
           print(base64.b64encode(json.dumps({'trip':t,'to':{'id':'63244','name':'Massy - Palaiseau'},'step':0,'aboard':False,'at':int(time.time()*1000)}).encode()).decode())")
-          lancer -suivi64 "$S" -page 'suivi=1'; photo 3-suivi 12
-          xcrun simctl launch "$ID" com.apple.Preferences; photo 4-ile 6
+          lancer -suivi64 "$S" -page 'suivi=1'; photo 3-suivi 40
+          xcrun simctl launch "$ID" com.apple.Preferences; photo 4-ile 15
+          xcrun simctl terminate "$ID" com.apple.Preferences; photo 5-icone 15
           xcrun simctl spawn "$ID" log show --last 2m --predicate 'process == "Quai" AND messageType == error' --style compact 2>/dev/null | tail -20 || true
       - uses: actions/upload-artifact@v4
         if: always()

@@ -204,7 +204,7 @@ struct VueVerrou: View {
         default:
             VStack(alignment: .leading, spacing: 0) {
                 Text([label, titre].filter { !$0.isEmpty }.joined(separator: "  ")).font(.system(size: 14, weight: .bold)).lineLimit(1)
-                if let cible { Rebours(cible: cible, taille: 22, couleur: .primary) }
+                if let cible { Rebours(cible: cible, taille: 22, couleur: .white) }
                 Text(bas).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

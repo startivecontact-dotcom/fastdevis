@@ -51,7 +51,11 @@ struct Bandeau: View {
     var body: some View {
         HStack(spacing: 8) {
             if let badge { Pastille(badge: badge) }
-            Text(titre).font(.system(size: 18, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+            // Une ligne si le nom tient, sinon deux plus petites : jamais de nom coupé.
+            ViewThatFits(in: .horizontal) {
+                Text(titre).font(.system(size: 18, weight: .bold)).lineLimit(1)
+                Text(titre).font(.system(size: 14, weight: .bold)).lineLimit(2).minimumScaleFactor(0.75)
+            }
             Spacer(minLength: 0)
         }
         .foregroundStyle(Color.encre)
