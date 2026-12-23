@@ -1,10 +1,21 @@
-import { lineName, type Line, type Stop } from '../lib/network.ts'
+import { lineName, type Line, type Mode, type Stop } from '../lib/network.ts'
 
 export function Bullet({ line, big }: { line: Line; big?: boolean }) {
-  const round = line.mode === 'metro'
+  const round = line.mode === 'metro' || line.mode === 'rer'
   return (
     <span className={`bullet ${round ? 'round' : ''} ${big ? 'big' : ''}`} style={{ background: line.color, color: line.text }} aria-label={lineName(line)} role="img">
       {line.label}
+    </span>
+  )
+}
+
+const MARKS: Record<Mode, string> = { metro: 'M', tram: 'T', rer: 'RER', train: 'Train', ter: 'Train', bus: 'Bus', navette: 'Navette', cable: 'Câble' }
+/** Repère du mode de transport, devant la pastille de ligne. */
+export function ModeMark({ mode }: { mode: Mode }) {
+  const label = MARKS[mode]
+  return (
+    <span className={`mark ${label.length === 1 ? 'letter' : label === 'RER' ? 'rer' : ''}`} aria-hidden>
+      {label}
     </span>
   )
 }

@@ -19,3 +19,14 @@ export interface Board {
   updatedAt: number
   departures: Departure[]
 }
+
+export interface Info {
+  title: string
+  text: string
+  /** 2 : interruption, 1 : perturbation, 0 : simple information */
+  level: number
+  /** arrêts concernés ; absent si toute la ligne l'est */
+  stops?: string[]
+}
+/** Infos trafic en cours, par identifiant de ligne. */
+export type Infos = Record<string, Info[]>

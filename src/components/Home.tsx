@@ -1,25 +1,26 @@
 import { LocateFixed, Search, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useState } from 'react'
-import { ERRORS, sameBoard, setSaved, upcoming, useBoard, useNow, useSaved, type Saved } from '../lib/live.ts'
-import { lineName, type Line, type Network, type Stop } from '../lib/network.ts'
+import { ERRORS, sameBoard, setSaved, upcoming, useBoard, useInfos, useNow, useSaved, type Saved } from '../lib/live.ts'
+import { isRail, lineName, type Line, type Network, type Stop } from '../lib/network.ts'
 import { go } from '../lib/route.ts'
 import { Bullet, Bullets } from './Bullet.tsx'
 import { Display } from './Display.tsx'
 
 function Panel({ stop, line, saved, now, onRemove }: { stop: Stop; line: Line; saved: Saved; now: number; onRemove?: () => void }) {
   const { board, error } = useBoard(stop.id)
+  const infos = useInfos(stop, line)
   const list = board ? upcoming(board, stop, line, saved.towards, now) : []
   return (
-    <li className="panel screen">
+    <li className="panel">
       <button className="panel-main" onClick={() => go({ stop: stop.id, line: line.id })}>
-        <span className="panel-head">
-          <Bullet line={line} />
-          <span>{stop.name}</span>
-        </span>
+        <span className="plaque">{stop.name}</span>
         {list.length ? (
-          <Display line={line} list={list} now={now} max={2} />
+          <span className="displays">
+            <Display line={line} list={list} now={now} infos={infos} max={isRail(line.mode) ? 4 : 2} />
+          </span>
         ) : (
-          <span className="empty">{board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement des horaires…'}</span>
+          <span className="empty">
+            <Bullet line={line} /> {board ? 'Aucun passage annoncé pour le moment.' : error ? (ERRORS[error] ?? ERRORS.prim_indisponible) : 'Chargement des horaires…'}</span>
         )}
       </button>
       {onRemove && (

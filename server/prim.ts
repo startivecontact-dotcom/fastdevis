@@ -1,6 +1,6 @@
 /** Temps réel : interroge l'API officielle PRIM et n'en garde que l'utile. */
 
-import type { Board, Departure } from './types.ts'
+import type { Board, Departure, Infos } from './types.ts'
 
 type Val = { value?: string }
 interface Call {
@@ -73,40 +73,44 @@ export function parseSiri(json: unknown, stop: string, now = Date.now()): Board 
 
 export interface Reply {
   status: number
-  body: Board | { error: string }
+  body: Board | Infos | { error: string }
   cache: string
 }
-const fail = (status: number, error: string, seconds = 0): Reply => ({
+export const fail = (status: number, error: string, seconds = 0): Reply => ({
   status,
   body: { error },
   cache: seconds ? `public, max-age=0, s-maxage=${seconds}` : 'no-store',
 })
+export const send = ({ status, body, cache }: Reply) => Response.json(body, { status, headers: { 'Cache-Control': cache } })
+
+/** Appelle PRIM avec la clé du serveur ; toute erreur devient une réponse prête à renvoyer. */
+export async function prim(path: string): Promise<Response | Reply> {
+  const key = process.env.PRIM_API_KEY?.trim()
+  if (!key) return fail(503, 'cle_absente')
+  try {
+    const res = await fetch((process.env.PRIM_BASE_URL ?? 'https://prim.iledefrance-mobilites.fr') + path, {
+      headers: { apikey: key, Accept: 'application/json', 'Accept-Language': 'fr' },
+      signal: AbortSignal.timeout(9000),
+    })
+    if (res.ok) return res
+    console.error('PRIM', res.status, path)
+    if (res.status === 401 || res.status === 403) return fail(502, 'cle_refusee', 30)
+    if (res.status === 429) return fail(429, 'quota', 60)
+  } catch (err) {
+    console.error('PRIM', (err as Error).name, path)
+  }
+  return fail(502, 'prim_indisponible', 15)
+}
 
 export async function getBoard(stop: string | null): Promise<Reply> {
   if (!stop || !/^\d{3,9}$/.test(stop)) return fail(400, 'arret_invalide')
-  const key = process.env.PRIM_API_KEY?.trim()
-  if (!key) return fail(503, 'cle_absente')
-
-  const base = process.env.PRIM_BASE_URL ?? 'https://prim.iledefrance-mobilites.fr'
+  const res = await prim(`/marketplace/stop-monitoring?MonitoringRef=${encodeURIComponent(`STIF:StopArea:SP:${stop}:`)}`)
+  if (!(res instanceof Response)) return res
   try {
-    const res = await fetch(`${base}/marketplace/stop-monitoring?MonitoringRef=${encodeURIComponent(`STIF:StopArea:SP:${stop}:`)}`, {
-      headers: { apikey: key, Accept: 'application/json' },
-      signal: AbortSignal.timeout(9000),
-    })
-    if (!res.ok) console.error('PRIM', res.status, stop)
-    if (res.status === 401 || res.status === 403) return fail(502, 'cle_refusee', 30)
-    if (res.status === 429) return fail(429, 'quota', 60)
-    if (!res.ok) return fail(502, 'prim_indisponible', 15)
     // Le CDN partage chaque réponse entre tous les voyageurs du même arrêt :
     // c'est ce qui évite d'épuiser le quota quotidien de la clé.
     return { status: 200, body: parseSiri(await res.json(), stop), cache: 'public, max-age=0, s-maxage=40' }
-  } catch (err) {
-    console.error('PRIM', (err as Error).name, stop)
+  } catch {
     return fail(502, 'prim_indisponible', 15)
   }
-}
-
-export async function handle(request: Request): Promise<Response> {
-  const { status, body, cache } = await getBoard(new URL(request.url, 'http://x').searchParams.get('arret'))
-  return Response.json(body, { status, headers: { 'Cache-Control': cache } })
 }

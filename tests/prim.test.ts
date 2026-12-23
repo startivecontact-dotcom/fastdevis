@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getBoard, parseSiri } from '../server/prim.ts'
-import { upcoming, wait } from '../src/lib/live.ts'
+import { shortDest, upcoming, wait } from '../src/lib/live.ts'
+import { parseInfos, parisStamp } from '../server/infos.ts'
 import { buildNetwork, type RawNetwork } from '../src/lib/network.ts'
 import raw from '../public/data/reseau.json' with { type: 'json' }
 
@@ -45,11 +46,14 @@ test('réponse vide ou inattendue : aucun passage, pas de plantage', () => {
 
 test('texte du temps d’attente', () => {
   const d = (min: number, more = {}) => wait({ line: 'x', dest: 'y', at: now + min * 60_000, ...more }, now)
-  assert.deepEqual(d(0.5), { big: "À l'approche" })
-  assert.deepEqual(d(3.9), { big: '3', unit: 'min' })
-  assert.deepEqual(d(75), { big: '12:15' })
-  assert.deepEqual(d(0.2, { atStop: true }), { big: 'À quai' })
-  assert.deepEqual(d(5, { cancelled: true }), { big: 'Supprimé' })
+  assert.equal(d(0.5).text, '0')
+  assert.equal(d(0.5).spoken, "à l'approche")
+  assert.equal(d(3.9).text, '3')
+  assert.equal(d(75).text, '12:15')
+  assert.equal(d(0.2, { atStop: true }).spoken, 'à quai')
+  assert.equal(d(5, { cancelled: true }).text, 'supprimé')
+  assert.equal(shortDest('Porte Dauphine (Maréchal de Lattre de Tassigny)'), 'Porte Dauphine')
+  assert.equal(shortDest('Saint-Rémy-lès-Chevreuse'), 'St-Rémy-lès-Chevreuse')
 })
 
 test('refuse un identifiant invalide, signale une clé absente', async () => {
@@ -76,4 +80,34 @@ test('filtre par ligne et par destination', () => {
   const board = { stop: stop.id, updatedAt: now, departures: [{ line: line.id, dest: 'A', at: now + 1e5 }, { line: line.id, dest: 'B', at: now + 2e5 }, { line: 'C09999', dest: 'A', at: now + 1e5 }] }
   assert.equal(upcoming(board, stop, line, [], now).length, 2)
   assert.deepEqual(upcoming(board, stop, line, ['B'], now).map((d) => d.dest), ['B'])
+})
+
+test('infos trafic : seulement celles en cours, avec leur portée', () => {
+  assert.equal(parisStamp(now), '20261223T110000')
+  const during = [{ begin: '20261223T100000', end: '20261223T120000' }]
+  const out = parseInfos(
+    {
+      disruptions: [
+        { id: 'a', title: 'Ligne A : Trafic perturb&#233;', message: '<p>D&#233;tail<br>suite &amp; fin</p>', severity: 'PERTURBEE', applicationPeriods: during },
+        { id: 'b', title: 'Arrêt non desservi', message: '', severity: 'BLOQUANTE', applicationPeriods: during },
+        { id: 'c', title: 'Travaux demain', message: '', severity: 'BLOQUANTE', applicationPeriods: [{ begin: '20261224T100000', end: '20261224T120000' }] },
+      ],
+      lines: [
+        {
+          id: 'line:IDFM:C01742',
+          impactedObjects: [
+            { type: 'line', name: 'A', disruptionIds: ['a', 'c'] },
+            { type: 'stop_area', name: 'Nation', disruptionIds: ['a', 'b'] },
+          ],
+        },
+      ],
+    },
+    now,
+  )
+  assert.deepEqual(out, {
+    C01742: [
+      { title: 'Arrêt non desservi', text: '', level: 2, stops: ['Nation'] },
+      { title: 'Trafic perturbé', text: 'Détail\nsuite & fin', level: 1 },
+    ],
+  })
 })

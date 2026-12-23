@@ -1,8 +1,8 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
-import type { Board, Departure } from '../../server/types.ts'
-import { isRail, type Line, type Stop } from './network.ts'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import type { Board, Departure, Info, Infos } from '../../server/types.ts'
+import { isRail, normalize, type Line, type Stop } from './network.ts'
 
-export type { Departure }
+export type { Departure, Info }
 
 // ---------- horaires ----------
 const PERIOD = 45_000
@@ -15,33 +15,38 @@ const askedAt = new Map<string, number>()
 const listeners = new Set<() => void>()
 const EMPTY: State = {}
 
-async function refresh(stop: string) {
-  if (Date.now() - (askedAt.get(stop) ?? 0) < PERIOD - 1000) return
-  askedAt.set(stop, Date.now())
-  let next: State
+async function poll(key: string, url: string, period: number, store: (ok: boolean, body: never) => void) {
+  if (Date.now() - (askedAt.get(key) ?? 0) < period - 1000) return
+  askedAt.set(key, Date.now())
   try {
-    const res = await fetch(`/api/passages?arret=${stop}`)
-    const body = await res.json()
-    next = res.ok ? { board: body } : { board: states.get(stop)?.board, error: body.error }
+    const res = await fetch(url)
+    store(res.ok, (await res.json()) as never)
   } catch {
-    next = { board: states.get(stop)?.board, error: 'hors_ligne' }
-    askedAt.set(stop, Date.now() - PERIOD + 10_000)
+    store(false, { error: 'hors_ligne' } as never)
+    askedAt.set(key, Date.now() - period + 10_000)
   }
-  states.set(stop, next)
   listeners.forEach((l) => l())
 }
 
-/** Suit un arrêt en direct, uniquement tant que l'écran est visible. */
-export function useBoard(stop: string): State {
-  const state = useSyncExternalStore(
-    (l) => {
-      listeners.add(l)
-      return () => listeners.delete(l)
-    },
-    () => states.get(stop) ?? EMPTY,
-  )
+const refresh = (stop: string) =>
+  poll(stop, `/api/passages?arret=${stop}`, PERIOD, (ok, body: never) => {
+    states.set(stop, ok ? { board: body } : { board: states.get(stop)?.board, error: (body as { error: string }).error })
+  })
+
+let infos: Infos | null = null
+const refreshInfos = () =>
+  poll('infos', '/api/infos', 240_000, (ok, body: never) => {
+    infos = ok ? body : null
+  })
+
+const subscribe = (l: () => void) => {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+/** Appelle `ask` tant que l'écran est visible ; chaque source a sa propre cadence. */
+function usePolling(ask: () => void) {
   useEffect(() => {
-    const go = () => document.visibilityState === 'visible' && refresh(stop)
+    const go = () => document.visibilityState === 'visible' && ask()
     go()
     const timer = setInterval(go, 5000)
     document.addEventListener('visibilitychange', go)
@@ -49,8 +54,22 @@ export function useBoard(stop: string): State {
       clearInterval(timer)
       document.removeEventListener('visibilitychange', go)
     }
-  }, [stop])
-  return state
+  }, [ask])
+}
+
+export function useBoard(stop: string): State {
+  usePolling(useCallback(() => refresh(stop), [stop]))
+  return useSyncExternalStore(subscribe, () => states.get(stop) ?? EMPTY)
+}
+
+/** Infos trafic utiles à cet arrêt ; null si elles ne sont pas disponibles. */
+export function useInfos(stop: Stop, line: Line): Info[] | null {
+  usePolling(refreshInfos)
+  const all = useSyncExternalStore(subscribe, () => infos)
+  if (!all) return null
+  const here = normalize(stop.name)
+  const mine = (i: Info) => !!i.stops?.some((s) => normalize(s) === here)
+  return (all[line.id] ?? []).filter((i) => !i.stops || mine(i)).sort((a, b) => Number(mine(b)) - Number(mine(a)) || b.level - a.level)
 }
 
 export function useNow() {
@@ -87,14 +106,17 @@ export function upcoming(board: Board, stop: Stop, line: Line, towards: string[]
 const clock = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' })
 export const hour = (at: number) => clock.format(at)
 
-export type Wait = { big: string; unit?: string }
-export function wait(d: Departure, now: number): Wait {
-  if (d.cancelled) return { big: 'Supprimé' }
-  if (d.atStop && d.at - now < 60_000) return { big: 'À quai' }
-  const min = Math.floor((d.at - now) / 60_000)
-  if (min < 1) return { big: "À l'approche" }
-  return min < 60 ? { big: String(min), unit: 'min' } : { big: hour(d.at) }
+/** Comme sur les quais : des minutes, 0 quand le véhicule arrive, l'heure au-delà d'une heure. */
+export function wait(d: Departure, now: number): { text: string; digits: boolean; spoken: string } {
+  if (d.cancelled) return { text: 'supprimé', digits: false, spoken: 'supprimé' }
+  const min = Math.max(0, Math.floor((d.at - now) / 60_000))
+  if (d.atStop && min < 1) return { text: '0', digits: true, spoken: 'à quai' }
+  if (min > 59) return { text: hour(d.at), digits: false, spoken: `à ${hour(d.at)}` }
+  return { text: String(min), digits: true, spoken: min ? `${min} minutes` : "à l'approche" }
 }
+
+/** Destination telle qu'on l'écrit sur un écran : sans précision entre parenthèses, « St- » pour « Saint- ». */
+export const shortDest = (s: string) => s.replace(/\s*\([^)]*\)\s*$/, '').replace(/\bSaint(e?)-/g, 'St$1-')
 
 export { isRail }
 

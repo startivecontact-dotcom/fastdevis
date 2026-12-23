@@ -1,13 +1,13 @@
 import { ArrowLeft, Star } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { ERRORS, hour, sameBoard, setSaved, upcoming, useBoard, useNow, useSaved } from '../lib/live.ts'
+import { ERRORS, hour, sameBoard, setSaved, shortDest, upcoming, useBoard, useInfos, useNow, useSaved } from '../lib/live.ts'
 import { lineName, type Line, type Stop } from '../lib/network.ts'
 import { back } from '../lib/route.ts'
-import { Bullet } from './Bullet.tsx'
-import { Clock, Display } from './Display.tsx'
+import { Display } from './Display.tsx'
 
 export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
   const { board, error } = useBoard(stop.id)
+  const infos = useInfos(stop, line)
   const now = useNow()
   const saved = useSaved()
   const mine = saved.find(sameBoard({ stop: stop.id, line: line.id }))
@@ -33,23 +33,17 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
   const toggleSave = () => setSaved(mine ? saved.filter((s) => s !== mine) : [...saved, { stop: stop.id, line: line.id, towards }])
 
   return (
-    <main className="board screen">
-      <header>
-        <div className="bar">
-          <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
-            <ArrowLeft />
-          </button>
-          <Clock />
-          <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
-            <Star fill={mine ? 'currentColor' : 'none'} />
-            {mine ? 'Gardé' : 'Garder'}
-          </button>
-        </div>
-        <div className="plate">
-          <Bullet line={line} big />
-          <h1>{stop.name}</h1>
-        </div>
-      </header>
+    <main className="page board">
+      <div className="bar">
+        <button className="icon-button" onClick={() => back({ stop: stop.id })} aria-label="Retour">
+          <ArrowLeft />
+        </button>
+        <button className="save" onClick={toggleSave} aria-pressed={!!mine}>
+          <Star fill={mine ? 'currentColor' : 'none'} />
+          {mine ? 'Gardé' : 'Garder'}
+        </button>
+      </div>
+      <h1 className="plaque">{stop.name}</h1>
 
       {dests.length > 1 && (
         <div className="chips" role="group" aria-label="Destinations">
@@ -58,7 +52,7 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
           </button>
           {dests.map((d) => (
             <button key={d} aria-pressed={towards.includes(d)} onClick={() => choose(towards.includes(d) ? towards.filter((t) => t !== d) : [...towards, d])}>
-              {d}
+              {shortDest(d)}
             </button>
           ))}
         </div>
@@ -70,18 +64,29 @@ export function BoardScreen({ stop, line }: { stop: Stop; line: Line }) {
           {board && minutesOld > 0 && ` Derniers horaires reçus il y a ${minutesOld} min.`}
         </p>
       )}
+      {!board && !error && (
+        <p className="empty" aria-busy="true">
+          Chargement des horaires…
+        </p>
+      )}
+      {board && !list.length && <p className="empty">{all.length ? 'Aucun passage annoncé vers cette destination.' : 'Aucun passage annoncé pour le moment.'}</p>}
+      {!!list.length && (
+        <div className={`displays ${minutesOld >= 4 ? 'stale' : ''}`}>
+          <Display line={line} list={list} now={now} infos={infos} max={12} />
+        </div>
+      )}
 
-      <div className={minutesOld >= 4 ? 'stale' : ''}>
-        {!board && !error && (
-          <p className="empty" aria-busy="true">
-            Chargement des horaires…
-          </p>
-        )}
-        {board && !list.length && (
-          <p className="empty">{all.length ? 'Aucun passage annoncé vers cette destination.' : 'Aucun passage annoncé pour le moment.'}</p>
-        )}
-        <Display line={line} list={list} now={now} max={14} />
-      </div>
+      {!!infos?.length && (
+        <section className="traffic">
+          <h2>Infos trafic</h2>
+          {infos.map((i, n) => (
+            <details key={n}>
+              <summary>{i.title}</summary>
+              <p>{i.text}</p>
+            </details>
+          ))}
+        </section>
+      )}
       {board && !error && <p className="foot">Actualisé à {hour(board.updatedAt)}, données Île-de-France Mobilités</p>}
     </main>
   )

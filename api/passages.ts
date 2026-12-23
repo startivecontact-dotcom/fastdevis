@@ -1,6 +1,6 @@
 // Fonction Vercel : GET /api/passages?arret=<zone de correspondance>
-import { handle } from '../server/prim.ts'
+import { getBoard, send } from '../server/prim.ts'
 
-export function GET(request: Request) {
-  return handle(request)
+export async function GET(request: Request) {
+  return send(await getBoard(new URL(request.url, 'http://x').searchParams.get('arret')))
 }
