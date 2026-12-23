@@ -27,7 +27,7 @@ jobs:
           printf '%s\n' "$P8" > ~/.appstoreconnect/private_keys/AuthKey_"$KEY_ID".p8
       - name: Archive
         run: |
-          brew install xcodegen && xcodegen
+          ./xcodegen.sh
           # Signature provisoire : elle garde les autorisations (groupe partagé), l'export signe ensuite avec le certificat Apple.
           xcodebuild archive -project Quai.xcodeproj -scheme Quai -destination 'generic/platform=iOS' -archivePath build/Quai.xcarchive \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" -quiet

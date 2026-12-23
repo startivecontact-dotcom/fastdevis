@@ -23,8 +23,7 @@ jobs:
       - name: Projet Xcode
         run: |
           xcodebuild -version
-          brew install xcodegen
-          xcodegen
+          ./xcodegen.sh
       - name: Simulateur
         run: |
           ID=$(xcrun simctl list devices available -j | python3 -c "
