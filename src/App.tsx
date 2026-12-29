@@ -13,12 +13,14 @@ import { Ajout } from './components/Taches.tsx'
 import { Avatar, Feuille } from './components/ui.tsx'
 import { ilya } from './lib/dates.ts'
 import { graine } from './lib/demo.ts'
+import { retour } from './lib/google.ts'
 import { desabonne } from './lib/fichiers.ts'
 import { avis, marque, nom, nonLus, projets } from './lib/metier.ts'
 import { appel, brancher, connecte, demo, Erreur, quitte, relit, un, useStore } from './lib/store.ts'
 import { dis, fermeToast, remplace, suis, useAdresse, useToasts, va } from './lib/ui-etat.ts'
 
 type Porte = 'charge' | 'vide' | 'dehors' | 'panne'
+let aTraiter = retour
 type Ouvert = null | { quoi: 'projet' } | { quoi: 'point'; projet?: string; date?: string } | { quoi: 'recherche' } | { quoi: 'avis' } | { quoi: 'ajout' } | { quoi: 'relier' }
 
 export function App() {
@@ -26,13 +28,24 @@ export function App() {
   const a = useAdresse()
   const [porte, setPorte] = useState<Porte>('charge')
   const [sansBase, setSansBase] = useState(false)
+  const [google, setGoogle] = useState<{ actif: boolean; secours?: string; erreur?: string }>({ actif: false })
   const jeton = a.route === 'rejoindre' ? a.args[0] : undefined
 
   const entre = useCallback(async () => {
     try {
+      const g: { secours?: string; erreur?: string; relie?: boolean } = {}
+      if (aTraiter) {
+        const { jeton } = aTraiter
+        aTraiter = null
+        if (!jeton) g.erreur = 'Connexion Google annulée.'
+        else await appel('/api/compte', { action: 'google-retour', jeton }).then((r) => Object.assign(g, r), (x) => { g.erreur = (x as Error).message })
+      }
       const e = await appel('/api/compte')
-      if (e.etat === 'dedans') await connecte(e.moi, e.espace)
-      else setPorte(e.etat)
+      setGoogle({ actif: !!e.google, secours: g.secours, erreur: g.erreur })
+      if (g.secours) return setPorte('dehors')
+      if (e.etat !== 'dedans') return setPorte(e.etat)
+      await connecte(e.moi, e.espace)
+      if (g.relie) { va('reglages'); dis('Compte Google relié') } else if (g.erreur) dis(g.erreur, { ton: 'erreur' })
     } catch (x) {
       if (x instanceof Erreur && x.etat === 'sans-base') {
         setSansBase(true)
@@ -74,7 +87,7 @@ export function App() {
         ) : porte === 'panne' ? (
           <div className="chargement"><img src="/icone.svg" alt="" /><p>Le serveur ne répond pas.</p><button className="btn" onClick={() => { setPorte('charge'); void entre() }}>Réessayer</button></div>
         ) : (
-          <Entree key={porte + (jeton ?? '')} vide={porte === 'vide'} jeton={jeton} dedans={() => { setPorte('charge'); void entre() }} demo={() => demo('moi', graine)} />
+          <Entree key={porte + (jeton ?? '')} vide={porte === 'vide'} jeton={jeton} google={google} dedans={() => { setPorte('charge'); void entre() }} demo={() => demo('moi', graine)} />
         )}
         <Toasts />
       </>

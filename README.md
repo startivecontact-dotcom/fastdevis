@@ -14,6 +14,12 @@ En ligne : https://fastdevis.vercel.app
 Sans base, le site s'ouvre en mode démo, avec des exemples gardés sur l'appareil.
 Facultatif : `CRON_SECRET` réserve le résumé du matin à Vercel.
 
+### Connexion avec Google
+
+1. Sur https://console.cloud.google.com/auth/clients : créer un client de type **Application Web**.
+2. URI de redirection autorisée : `https://fastdevis.vercel.app/google`.
+3. Mettre l'identifiant client dans `PAR_DEFAUT` (`server/google.ts`) ou dans la variable `GOOGLE_CLIENT_ID`. Il est public ; le code secret ne sert pas.
+
 ## Développer
 
 ```bash

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createSign, generateKeyPairSync } from 'node:crypto'
 import { beforeEach, test } from 'node:test'
 import * as fichiers from '../api/fichiers.ts'
 import { GET as jourGet } from '../api/jour.ts'
@@ -9,7 +10,7 @@ import { poseBase } from '../server/db.ts'
 beforeEach(() => void base())
 
 test('le premier compte crée l’espace, les suivants entrent sur invitation', async () => {
-  assert.deepEqual(await etat(), { etat: 'vide' })
+  assert.equal((await etat()).etat, 'vide')
   const u = await duo()
   assert.equal((await etat()).etat, 'dehors')
   assert.equal((await etat(u.a)).moi.role, 'chef')
@@ -139,4 +140,57 @@ test('sans base reliée, la réponse le dit', async () => {
 test('le résumé du matin ne part pas en dehors du matin', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-01-04T22:00:00Z') })
   assert.deepEqual(await (await jourGet(requete('/api/jour'))).json(), { envoyes: 0 })
+})
+
+// --- Google -------------------------------------------------------------------
+const paire = generateKeyPairSync('rsa', { modulusLength: 2048 })
+const autre = generateKeyPairSync('rsa', { modulusLength: 2048 })
+process.env.GOOGLE_CLIENT_ID = 'nous'
+globalThis.fetch = (async () => Response.json({ keys: [{ ...paire.publicKey.export({ format: 'jwk' }), kid: 'k1' }] })) as typeof fetch
+const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
+function signe(d: object, cle = paire.privateKey, tete: object = {}) {
+  const t = `${b64({ alg: 'RS256', kid: 'k1', ...tete })}.${b64({ iss: 'https://accounts.google.com', aud: 'nous', exp: Date.now() / 1000 + 600, email_verified: true, ...d })}`
+  return `${t}.${createSign('RSA-SHA256').update(t).sign(cle).toString('base64url')}`
+}
+async function parGoogle(d: object, o: object = {}, session = '', cle = paire.privateKey, tete: object = {}) {
+  const r = await agit({ action: 'google', ...o }, session)
+  const u = new URL(r.d.url)
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://x.test/google')
+  assert.match(r.brut!, /^google=.*HttpOnly/)
+  return agit({ action: 'google-retour', jeton: signe({ nonce: u.searchParams.get('nonce'), ...d }, cle, tete) }, `${session}; ${r.cookie}`)
+}
+const ana = { sub: '1', email: 'Ana@gmail.com', given_name: 'Ana' }
+
+test('Google : premier compte, invitation, puis simple connexion', async () => {
+  assert.equal((await etat()).google, true)
+  const chef = await parGoogle(ana, { espace: 'Startive' })
+  assert.ok(chef.d.secours)
+  const e = await etat(chef.cookie)
+  assert.deepEqual([e.espace, e.moi.role, e.moi.mdp, e.moi.google], ['Startive', 'chef', false, 'relie'])
+  assert.equal((await parGoogle({ sub: '2', email: 'bob@gmail.com' })).status, 403)
+  const { d } = await agit({ action: 'inviter' }, chef.cookie)
+  assert.equal((await parGoogle({ sub: '2', email: 'bob@gmail.com' }, { jeton: d.jeton })).status, 200)
+  assert.equal((await parGoogle({ sub: '3', email: 'cid@gmail.com' }, { jeton: d.jeton })).status, 404)
+  const encore = await parGoogle({ sub: '2', email: 'change@gmail.com' })
+  assert.equal((await etat(encore.cookie)).moi.email, 'bob@gmail.com')
+  // Pas de mot de passe : impossible d'entrer avec un mot de passe vide.
+  assert.equal((await agit({ action: 'entrer', email: 'bob@gmail.com', motdepasse: '' })).status, 401)
+  assert.equal((await agit({ action: 'mot-de-passe', nouveau: 'motdepasse9' }, encore.cookie)).status, 200)
+  assert.equal((await agit({ action: 'entrer', email: 'bob@gmail.com', motdepasse: 'motdepasse9' })).status, 200)
+})
+test('Google : relier un compte existant', async () => {
+  const u = await duo()
+  // Adresse hors Gmail : Google n'en garantit pas le propriétaire, on exige d'être déjà connecté.
+  assert.equal((await parGoogle({ sub: '7', email: 'bob@test.fr' })).status, 403)
+  assert.equal((await parGoogle({ sub: '7', email: 'perso@gmail.com' }, {}, u.b)).d.relie, true)
+  assert.equal((await etat((await parGoogle({ sub: '7', email: 'perso@gmail.com' })).cookie)).moi.id, u.idb)
+  assert.equal((await parGoogle({ sub: '7', email: 'perso@gmail.com' }, {}, u.a)).status, 400)
+  await agit({ action: 'retirer', membre: u.idb }, u.a)
+  assert.equal((await parGoogle({ sub: '7', email: 'perso@gmail.com' })).status, 403)
+})
+test('Google : un jeton falsifié ou destiné à un autre est refusé', async () => {
+  const cas: [object, any?, object?][] = [[{ aud: 'eux' }], [{ nonce: 'x' }], [{ exp: 1 }], [{ iss: 'https://mal.test' }], [{ email_verified: false }], [{}, autre.privateKey], [{}, undefined, { alg: 'none' }], [{}, undefined, { kid: 'zz' }]]
+  for (const [d, cle, tete] of cas) assert.equal((await parGoogle({ ...ana, ...d }, {}, '', cle, tete)).status, 401, JSON.stringify([d, tete]))
+  assert.equal((await agit({ action: 'google-retour', jeton: signe(ana) })).status, 401)
+  assert.equal((await etat()).etat, 'vide')
 })

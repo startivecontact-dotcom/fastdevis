@@ -2,10 +2,12 @@ import { Bell, Copy, Database, Download, LogOut, Smartphone, Upload, UserPlus } 
 import { useEffect, useState, type FormEvent } from 'react'
 import { jour } from '../lib/dates.ts'
 import { abonne, abonnement, desabonne, notifiable } from '../lib/fichiers.ts'
+import { versGoogle } from '../lib/google.ts'
 import { membres, nom } from '../lib/metier.ts'
 import { appel, change, liste, modifie, renomme, session, un } from '../lib/store.ts'
 import type { Item, Op } from '../lib/types.ts'
 import { copie, dis, telecharge } from '../lib/ui-etat.ts'
+import { BoutonGoogle } from './Entree.tsx'
 import { Avatar, Champ, Segments } from './ui.tsx'
 
 const rate = (e: unknown) => dis((e as Error).message, { ton: 'erreur' })
@@ -92,16 +94,17 @@ function Notifications() {
 
 function MotDePasse() {
   const [f, setF] = useState({ ancien: '', nouveau: '' })
+  const aMdp = session().mdp !== false
   const envoie = (e: FormEvent) => {
     e.preventDefault()
     appel('/api/compte', { action: 'mot-de-passe', ...f }).then(() => { setF({ ancien: '', nouveau: '' }); dis('Mot de passe changé') }, rate)
   }
   return (
     <details className="plie">
-      <summary>Changer de mot de passe</summary>
+      <summary>{aMdp ? 'Changer de mot de passe' : 'Ajouter un mot de passe'}</summary>
       <form className="formulaire" onSubmit={envoie}>
         <input type="email" value={session().email} autoComplete="username" readOnly hidden />
-        <label>Mot de passe actuel<input type="password" autoComplete="current-password" value={f.ancien} onChange={(e) => setF({ ...f, ancien: e.target.value })} required /></label>
+        {aMdp && <label>Mot de passe actuel<input type="password" autoComplete="current-password" value={f.ancien} onChange={(e) => setF({ ...f, ancien: e.target.value })} required /></label>}
         <label>Nouveau mot de passe<input type="password" autoComplete="new-password" minLength={8} value={f.nouveau} onChange={(e) => setF({ ...f, nouveau: e.target.value })} required /></label>
         <button className="btn">Enregistrer</button>
       </form>
@@ -143,6 +146,8 @@ export function Reglages({ sortir }: { sortir: () => void }) {
               <h2>Mon profil</h2>
               <label>Prénom<Champ ligne valeur={moi.data.name} pose={(v) => v.trim() && modifie(moi, { name: v.trim() })} aria-label="Prénom" maxLength={40} /></label>
               <div className="teintes">{Array.from({ length: 8 }, (_, i) => <button key={i} className={`t${i}`} aria-pressed={i === moi.data.color} aria-label={`Couleur ${i + 1}`} onClick={() => modifie(moi, { color: i })} />)}</div>
+              {s.google === 'relie' && <p className="aide">Connexion avec Google activée.</p>}
+              {s.google === 'possible' && <BoutonGoogle texte="Relier mon compte Google" clic={() => versGoogle().catch(rate)} />}
               {s.mode === 'ligne' && <MotDePasse />}
               {s.mode === 'ligne' && s.role === 'chef' && <label>Nom de l’équipe<Champ ligne valeur={s.espace} pose={(v) => v.trim() && appel('/api/compte', { action: 'espace', nom: v }).then(() => renomme(v.trim()), rate)} aria-label="Nom de l’équipe" maxLength={60} /></label>}
             </section>

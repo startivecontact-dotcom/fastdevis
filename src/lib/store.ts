@@ -7,6 +7,9 @@ interface Etat {
   moi: string
   role: 'chef' | 'membre'
   email: string
+  /** Vrai si le membre a un mot de passe. */
+  mdp?: boolean
+  google?: 'relie' | 'possible' | 'non'
   espace: string
   horsLigne: boolean
 }
@@ -214,8 +217,8 @@ export function brancher(on: { refus: (m: string) => void; dehors: () => void })
   }
 }
 
-export async function connecte(m: { id: string; role: 'chef' | 'membre'; email: string }, espace: string) {
-  etat = { mode: 'ligne', moi: m.id, role: m.role, email: m.email, espace, horsLigne: false }
+export async function connecte(m: { id: string; role: 'chef' | 'membre'; email: string; mdp?: boolean; google?: Etat['google'] }, espace: string) {
+  etat = { mode: 'ligne', moi: m.id, role: m.role, email: m.email, mdp: m.mdp, google: m.google, espace, horsLigne: false }
   const s = relit<{ rev: number; items: Item[] }>(cle())
   base = new Map(s?.items.map((i) => [i.id, i]))
   rev = s?.rev ?? 0
