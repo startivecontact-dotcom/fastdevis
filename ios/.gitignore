@@ -1,6 +1,0 @@
-*.xcodeproj
-build/
-App/Info.plist
-App/Quai.entitlements
-Widget/Info.plist
-Widget/QuaiWidget.entitlements
