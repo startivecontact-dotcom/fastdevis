@@ -21,7 +21,7 @@ function api(): Plugin {
         const { poseBase } = await server.ssrLoadModule('/server/db.ts')
         poseBase(async (text: string, params?: unknown[]) => (await pg.query(text, params as any[])).rows)
       }
-      for (const name of ['compte', 'sync', 'fichiers', 'avis', 'jour'])
+      for (const name of ['compte', 'sync', 'fichiers', 'avis', 'jour', 'partage', 'agenda'])
         server.middlewares.use(`/api/${name}`, async (req, res) => {
           const mod = await server.ssrLoadModule(`/api/${name}.ts`)
           const body = req.method === 'GET' ? undefined : new Uint8Array(await lire(req))

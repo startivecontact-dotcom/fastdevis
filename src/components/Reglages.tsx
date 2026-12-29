@@ -1,11 +1,11 @@
-import { Bell, Copy, Database, Download, LogOut, Smartphone, Upload, UserPlus } from 'lucide-react'
+import { Bell, CalendarDays, Copy, Database, Download, LogOut, Smartphone, Upload, UserPlus } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { jour } from '../lib/dates.ts'
 import { abonne, abonnement, desabonne, notifiable } from '../lib/fichiers.ts'
 import { versGoogle } from '../lib/google.ts'
 import { membres, nom } from '../lib/metier.ts'
 import { appel, change, liste, modifie, renomme, session, un } from '../lib/store.ts'
-import type { Item, Op } from '../lib/types.ts'
+import type { Data, Item, Op } from '../lib/types.ts'
 import { copie, dis, telecharge } from '../lib/ui-etat.ts'
 import { BoutonGoogle } from './Entree.tsx'
 import { Avatar, Champ, Segments } from './ui.tsx'
@@ -92,6 +92,27 @@ function Notifications() {
   )
 }
 
+function MonAgenda() {
+  const [cle, setCle] = useState('')
+  const lit = (neuf = false) => (session().mode === 'demo' ? dis('Le lien d’agenda s’active une fois la base reliée.') : appel('/api/compte', { action: 'agenda', neuf }).then((r) => { setCle(r.cle); if (neuf) dis('Nouveau lien créé, l’ancien ne marche plus') }, rate))
+  const url = `${location.host}/api/agenda?cle=${cle}`
+  return (
+    <section className="carte">
+      <h2><CalendarDays size={16} aria-hidden /> Google Agenda et iPhone</h2>
+      <p className="aide">Vos points et vos tâches datées apparaissent dans votre agenda habituel, et se mettent à jour tout seuls.</p>
+      {cle ? (
+        <div className="choix">
+          <a className="btn mini" href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(`webcal://${url}`)}`} target="_blank" rel="noopener noreferrer">Google Agenda</a>
+          <a className="btn doux mini" href={`webcal://${url}`}>iPhone ou Mac</a>
+          <button className="btn blanc mini" onClick={() => copie(`https://${url}`, 'Lien copié')}><Copy size={15} /> Copier le lien</button>
+          <button className="btn blanc mini" onClick={() => lit(true)}>Changer le lien</button>
+        </div>
+      ) : <button className="btn doux large" onClick={() => lit()}>Relier mon agenda</button>}
+      {cle && <p className="aide">Google peut mettre plusieurs heures à afficher un changement. Gardez ce lien pour vous.</p>}
+    </section>
+  )
+}
+
 function MotDePasse() {
   const [f, setF] = useState({ ancien: '', nouveau: '' })
   const aMdp = session().mdp !== false
@@ -112,7 +133,7 @@ function MotDePasse() {
   )
 }
 
-const GARDES = ['projet', 'tache', 'etape', 'message', 'point'] as const
+const GARDES = ['projet', 'tache', 'etape', 'message', 'point', 'client', 'idee', 'objectif', 'temps'] as const
 
 export function Reglages({ sortir }: { sortir: () => void }) {
   const s = session()
@@ -127,7 +148,9 @@ export function Reglages({ sortir }: { sortir: () => void }) {
     if (!f) return
     try {
       const d = JSON.parse(await f.text())
-      const ops: Op[] = d.items.filter((i: Item) => (GARDES as readonly string[]).includes(i.kind)).map((i: Item) => ({ id: i.id, kind: i.kind, set: i.data as unknown as Record<string, unknown> }))
+      const ops: Op[] = d.items.filter((i: Item) => (GARDES as readonly string[]).includes(i.kind))
+        // Ce qui n'appartient qu'à son auteur ne se réécrit pas à sa place.
+        .filter((i: Item) => !(['message', 'idee'].includes(i.kind) && un(i.kind, i.id)) && !(i.kind === 'temps' && (i.data as Data['temps']).who !== s.moi)).map((i: Item) => ({ id: i.id, kind: i.kind, set: i.data as unknown as Record<string, unknown> }))
       if (!ops.length) throw new Error()
       change(ops)
       dis(`${ops.length} éléments importés`)
@@ -155,6 +178,7 @@ export function Reglages({ sortir }: { sortir: () => void }) {
         </div>
         <div className="pile-v">
           <Notifications />
+          <MonAgenda />
           {!matchMedia('(display-mode: standalone)').matches && (
             <section className="carte">
               <h2><Smartphone size={16} aria-hidden /> Installer sur le téléphone</h2>

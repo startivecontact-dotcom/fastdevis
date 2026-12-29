@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react'
+import { Check, Handshake, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { ecart, jour, proche } from '../lib/dates.ts'
 import { membres, statut } from '../lib/metier.ts'
@@ -10,6 +10,7 @@ export const initiales = (n: string) => n.split(/[\s-]+/).slice(0, 2).map((x) =>
 
 export function Avatar({ id, petit }: { id: string; petit?: boolean }) {
   const m = un('membre', id)
+  if (id === 'client') return <span className={`avatar du-client${petit ? ' petit' : ''}`} title="Le client" role="img" aria-label="Le client"><Handshake size={petit ? 13 : 17} /></span>
   const n = m?.data.name ?? '?'
   return (
     <span className={`avatar t${m?.data.color ?? 0}${petit ? ' petit' : ''}`} title={n} role="img" aria-label={n}>

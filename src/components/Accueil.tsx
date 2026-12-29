@@ -1,10 +1,11 @@
-import { ArrowRight, Ban, CalendarClock, ChevronRight, Sparkles, Sun } from 'lucide-react'
+import { ArrowRight, Ban, CalendarClock, ChevronRight, Handshake, Sparkles, Sun } from 'lucide-react'
 import { capital, heure, ilya, jour, long, plus, proche } from '../lib/dates.ts'
-import { activite, avancement, aVenir, membres, nom, ordre, ouvertes, projets } from '../lib/metier.ts'
+import { activite, avancement, aRelancer, aVenir, euros, membres, nom, ordre, ouvertes, projets } from '../lib/metier.ts'
 import { session, un } from '../lib/store.ts'
-import type { Tache } from '../lib/types.ts'
+import { CLIENTS, type Tache } from '../lib/types.ts'
 import { ouvreTache, suis } from '../lib/ui-etat.ts'
 import { Ajout, Lignes } from './Taches.tsx'
+import { Objectifs } from './Objectifs.tsx'
 import { Avatar, Barre, Disque, Vide } from './ui.tsx'
 
 const pluriel = (n: number, s: string) => `${n} ${s}${n > 1 ? 's' : ''}`
@@ -22,6 +23,7 @@ export function Accueil({ nouveau, planifie }: { nouveau: () => void; planifie: 
   const libres = l.filter((t) => !t.data.who.length && t.data.prio > 0).slice(0, 5)
   const bloque = l.filter((t) => t.data.block)
   const valider = l.filter((t) => t.data.status === 'a-valider' && !t.data.who.includes(moi))
+  const relances = aRelancer()
   const point = aVenir().find((p) => p.data.date.slice(0, 10) >= today)
   const recent = activite().slice(0, 7)
   const h = new Date().getHours()
@@ -105,6 +107,15 @@ export function Accueil({ nouveau, planifie }: { nouveau: () => void; planifie: 
             </ul>
           </section>
         )}
+        {relances.length > 0 && (
+          <section className="carte">
+            <h2><Handshake size={16} aria-hidden /> Clients à relancer <span>{relances.length}</span></h2>
+            <ul className="petite-liste">
+              {relances.slice(0, 5).map((c) => <li key={c.id}><button onClick={() => suis(`clients/${c.id}`)}><b>{c.data.name}</b><small>{[CLIENTS.find((s) => s.id === c.data.etat)!.nom, c.data.montant && euros(c.data.montant)].filter(Boolean).join(' · ')}</small></button></li>)}
+            </ul>
+          </section>
+        )}
+        {projets().length > 0 && <Objectifs />}
         {projets().length > 0 && (
           <section className="carte">
             <h2>Les projets</h2>

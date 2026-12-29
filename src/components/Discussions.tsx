@@ -1,6 +1,6 @@
 import { ChevronLeft, Users } from 'lucide-react'
 import { ilya } from '../lib/dates.ts'
-import { messages, nom, nonLus, projets } from '../lib/metier.ts'
+import { messages, nom, nonLus, projets, resume } from '../lib/metier.ts'
 import { session, un } from '../lib/store.ts'
 import { Fil } from './Discussion.tsx'
 import { Disque } from './ui.tsx'
@@ -22,7 +22,7 @@ export function Discussions({ canal }: { canal?: string }) {
                 {c.p ? <Disque p={c.p} /> : <span className="disque t0"><Users size={16} /></span>}
                 <span>
                   <b>{c.nom}</b>
-                  <small>{c.dernier ? `${c.dernier.by === session().moi ? 'Vous' : nom(c.dernier.by)} : ${c.dernier.data.text || 'fichier'}` : 'Aucun message'}</small>
+                  <small>{c.dernier ? `${c.dernier.by === session().moi ? 'Vous' : nom(c.dernier.by)} : ${resume(c.dernier)}` : 'Aucun message'}</small>
                 </span>
                 {c.n > 0 ? <span className="compteur">{c.n}</span> : c.dernier && <time>{ilya(c.dernier.at).replace('il y a ', '').replace(/ à .*/, '')}</time>}
               </a>

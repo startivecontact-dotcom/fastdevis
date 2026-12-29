@@ -1,9 +1,11 @@
 import { jour, plus, suivante } from './dates.ts'
 import { change, cree, liste, modifie, newId, session, un } from './store.ts'
-import type { Data, Membre, Message, Op, Point, Projet, Status, Tache } from './types.ts'
+import type { Client, Data, Membre, Message, Objectif, Op, Point, Projet, Status, Tache, Temps } from './types.ts'
 
 export const membres = () => liste('membre').filter((m) => !m.data.out)
-export const nom = (id?: string | null) => un('membre', id)?.data.name ?? 'Ancien membre'
+export const nom = (id?: string | null) => (id === 'client' ? 'Le client' : (un('membre', id)?.data.name ?? 'Ancien membre'))
+/** Un message en une ligne, même sans texte. */
+export const resume = (m: Message) => m.data.text || (m.data.fichiers?.[0]?.type.startsWith('audio/') ? 'Message vocal' : 'Fichier')
 export const projets = () => liste('projet').filter((p) => !p.data.archived).sort((a, b) => a.at - b.at)
 export const ouvertes = () => liste('tache').filter((t) => t.data.status !== 'fait' && !(t.data.projet && !visible(t.data.projet)))
 const visible = (id: string) => {
@@ -21,7 +23,7 @@ export function creeTache(d: Partial<Data['tache']> & { title: string }) {
 export function statut(t: Tache, status: Status) {
   if (t.data.status === status) return
   const fini = status === 'fait'
-  const ops: Op[] = [{ id: t.id, kind: 'tache', set: { status, doneAt: fini ? Date.now() : null, doneBy: fini ? session().moi : null, ...(fini ? { block: null } : {}) } }]
+  const ops: Op[] = [{ id: t.id, kind: 'tache', set: { status, doneAt: fini ? Date.now() : null, doneBy: fini ? session().moi : null, ...(fini ? { block: null } : t.data.accord ? { accord: null } : {}) } }]
   if (fini && t.data.repeat) {
     const today = jour()
     let due = suivante(t.data.due ?? today, t.data.repeat)
@@ -29,7 +31,7 @@ export function statut(t: Tache, status: Status) {
     // L'identifiant dépend de la date : si deux personnes cochent en même temps, une seule suite est créée.
     const id = `${t.id.split('+')[0]}+${due}`
     if (!un('tache', id)) {
-      ops.push({ id, kind: 'tache', set: { ...t.data, status: 'a-faire', due, doneAt: null, doneBy: null, block: null }, del: false })
+      ops.push({ id, kind: 'tache', set: { ...t.data, status: 'a-faire', due, doneAt: null, doneBy: null, block: null, accord: null }, del: false })
       for (const e of liste('etape').filter((x) => x.data.de === t.id)) ops.push({ id: `${id}+${e.id}`.slice(0, 80), kind: 'etape', set: { ...e.data, de: id, done: false }, del: false })
     }
   }
@@ -75,8 +77,8 @@ export function avis(): { liste: Avis[]; neufs: number } {
     if (m.by === moi) continue
     const t = un('tache', m.data.tache_de)
     const mine = t && (t.by === moi || t.data.who.includes(moi))
-    if (cite(m.data.text, moi)) out.push({ id: m.id, at: m.at, by: m.by, texte: 'vous a cité', detail: m.data.text, lien: t ? `tache/${t.id}` : `discussions/${canal(m)}` })
-    else if (mine) out.push({ id: m.id, at: m.at, by: m.by, texte: `a commenté « ${t.data.title} »`, detail: m.data.text, lien: `tache/${t.id}` })
+    if (cite(m.data.text, moi)) out.push({ id: m.id, at: m.at, by: m.by, texte: 'vous a cité', detail: resume(m), lien: t ? `tache/${t.id}` : `discussions/${canal(m)}` })
+    else if (mine) out.push({ id: m.id, at: m.at, by: m.by, texte: `a commenté « ${t.data.title} »`, detail: resume(m), lien: `tache/${t.id}` })
   }
   for (const t of liste('tache')) {
     if (t.by !== moi && t.data.who.includes(moi)) out.push({ id: t.id, at: t.at, by: t.by, texte: 'vous a confié une tâche', detail: t.data.title, lien: `tache/${t.id}` })
@@ -218,7 +220,49 @@ export const equipeDe = (p: Projet): Membre[] => {
   return membres().filter((m) => ids.has(m.id))
 }
 export const enTache = (m: Message) => {
-  const id = creeTache({ title: m.data.text.replace(/\s+/g, ' ').trim().slice(0, 120) || 'Voir le message', projet: m.data.projet ?? null, note: m.data.text.length > 120 ? m.data.text : '' })
+  const id = creeTache({ title: m.data.text.replace(/\s+/g, ' ').trim().slice(0, 120) || `${resume(m)} de ${nom(m.by)}`, projet: m.data.projet ?? null, note: m.data.text.length > 120 ? m.data.text : '' })
   modifie(m, { tache: id })
   return id
 }
+
+// --- Clients -------------------------------------------------------------------
+
+export const euros = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: Number.isInteger(n) ? 0 : 2 })
+export const clients = () => liste('client').sort((a, b) => a.data.pos - b.data.pos)
+export const suiviActif = (c: Client) => c.data.etat !== 'paye' && c.data.etat !== 'perdu'
+export const aRelancer = () => {
+  const today = jour()
+  const { moi } = session()
+  return liste('client').filter((c) => suiviActif(c) && c.data.relance && c.data.relance <= today && (!c.data.who?.length || c.data.who.includes(moi)))
+}
+export const reste = (c: Client) => Math.max(0, (c.data.montant ?? 0) - (c.data.recu ?? 0))
+/** Changer d'étape ajuste ce qui va avec : tout est reçu quand c'est payé. */
+export const etapeClient = (c: Client, etat: Client['data']['etat']) =>
+  modifie(c, { etat, ...(etat === 'paye' ? { recu: c.data.montant ?? null } : {}), ...(etat === 'paye' || etat === 'perdu' ? { relance: null } : {}) })
+
+// --- Objectifs -----------------------------------------------------------------
+
+const chiffre = (p: Projet, m: string, k: string) => Number(p.data[`k/${m}/${k}`] ?? 0)
+export const atteint = (o: Objectif) => (o.data.source ? liste('projet').reduce((n, p) => n + chiffre(p, o.data.mois, o.data.source!), 0) : o.data.fait)
+export const objectifs = (m: string) => liste('objectif').filter((o) => o.data.mois === m).sort((a, b) => a.at - b.at)
+
+// --- Temps passé ----------------------------------------------------------------
+
+export const chrono = () => liste('temps').find((t) => t.data.who === session().moi && t.data.debut) ?? null
+export const minutes = (t: Temps) => (t.data.debut ? Math.max(0, Math.floor((Date.now() - t.data.debut) / 60_000)) : t.data.min)
+export const duree = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`)
+export function arrete() {
+  const c = chrono()
+  if (!c) return 0
+  const min = Math.min(24 * 60, Math.max(1, Math.round((Date.now() - c.data.debut!) / 60_000)))
+  modifie(c, { min, debut: null })
+  return min
+}
+export function demarre(t: Tache) {
+  arrete()
+  cree('temps', { who: session().moi, date: jour(), min: 0, tache: t.id, projet: t.data.projet ?? null, debut: Date.now() })
+}
+/** Le temps suit la tâche si elle change de projet. */
+export const tempsDuProjet = (p: string, m?: string) =>
+  liste('temps').filter((t) => (un('tache', t.data.tache)?.data.projet ?? t.data.projet) === p && (!m || t.data.date.startsWith(m)))
+export const somme = (l: Temps[]) => l.reduce((n, t) => n + minutes(t), 0)

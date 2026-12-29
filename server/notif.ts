@@ -20,7 +20,7 @@ export const mentions = (text: string, people: People) => people.filter((p) => t
 /** Qui prévenir, et de quoi. Chacun reçoit au plus un avis par action. */
 export function avis(ops: Op[], before: Map<string, Item>, me: string, people: People, names: Map<string, Record<string, any>>): Avis[] {
   const out = new Map<string, Avis>()
-  const author = people.find((p) => p.id === me)?.name ?? 'Quelqu’un'
+  const author = me === 'client' ? 'Le client' : (people.find((p) => p.id === me)?.name ?? 'Quelqu’un')
   const tell = (to: string, own: boolean, a: Omit<Avis, 'to'>) => {
     const p = people.find((x) => x.id === to)
     if (!p || to === me || p.notif === 'rien' || (p.notif === 'moi' && !own) || out.has(to)) return
@@ -35,7 +35,7 @@ export function avis(ops: Op[], before: Map<string, Item>, me: string, people: P
       const task = d.tache_de ? names.get(d.tache_de) : null
       const url = task ? `/#/tache/${d.tache_de}` : d.projet ? `/#/projet/${d.projet}/discussion` : '/#/equipe'
       const title = `${author} · ${task ? cut(task.title, 40) : (project ?? 'Équipe')}`
-      const text = { title, body: cut(d.text) || (d.fichiers?.length ? 'A envoyé un fichier' : ''), url }
+      const text = { title, body: cut(d.text) || (d.fichiers?.length ? (String(d.fichiers[0]?.type).startsWith('audio/') ? 'Message vocal' : 'A envoyé un fichier') : ''), url }
       for (const id of mentions(String(d.text ?? ''), people)) tell(id, true, text)
       if (task) for (const id of [...(task.who ?? []), task.par]) tell(id, true, text)
       else for (const p of people) tell(p.id, false, text)
@@ -84,7 +84,7 @@ export async function people(q: Query, space: string): Promise<People> {
   return rows.map((r) => ({ id: r.id, name: r.data.name, notif: r.data.notif ?? 'tout' }))
 }
 
-export async function announce(q: Query, me: Moi, ops: Op[], before: Map<string, Item>, site: string) {
+export async function announce(q: Query, me: Pick<Moi, 'id' | 'space'>, ops: Op[], before: Map<string, Item>, site: string) {
   if (!ops.some((o) => ['message', 'tache', 'point'].includes(o.kind))) return
   const ids = new Set<string>()
   for (const o of ops) for (const d of [o.set, before.get(o.id)?.data]) for (const k of ['projet', 'tache_de']) if (typeof d?.[k] === 'string') ids.add(d[k])
@@ -98,10 +98,12 @@ export function morning(items: { kind: string; data: Record<string, any> }[], me
   const late = mine.filter((i) => i.data.due < today).length
   const now = mine.filter((i) => i.data.due === today)
   const points = items.filter((i) => i.kind === 'point' && !i.data.done && String(i.data.date).startsWith(today))
-  if (!late && !now.length && !points.length) return null
+  const calls = items.filter((i) => i.kind === 'client' && !['paye', 'perdu'].includes(i.data.etat) && i.data.relance && i.data.relance <= today && (!i.data.who?.length || i.data.who.includes(member))).length
+  if (!late && !now.length && !points.length && !calls) return null
   const parts = [
     now.length && `${now.length} tâche${now.length > 1 ? 's' : ''} aujourd’hui`,
     late && `${late} en retard`,
+    calls && `${calls} client${calls > 1 ? 's' : ''} à relancer`,
     ...points.map((p) => `${p.data.title} à ${String(p.data.date).slice(11, 16)}`),
   ].filter(Boolean)
   return { title: 'Votre journée', body: parts.join(' · '), url: '/#/' }

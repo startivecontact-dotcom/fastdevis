@@ -15,7 +15,7 @@ export const GET = route(async (req, url) => {
   await q(`delete from config where key like 'jour-%' and key < $1`, [`jour-${today}`])
   let n = 0
   for (const s of await q(`select id from spaces`)) {
-    const items = await q(`select kind, data from items where space = $1 and not deleted and kind in ('tache', 'point')`, [s.id])
+    const items = await q(`select kind, data from items where space = $1 and not deleted and kind in ('tache', 'point', 'client')`, [s.id])
     const list: Avis[] = []
     for (const p of await people(q, s.id)) {
       const a = p.notif !== 'rien' && morning(items as any, p.id, today)

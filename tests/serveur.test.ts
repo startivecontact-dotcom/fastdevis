@@ -194,3 +194,86 @@ test('Google : un jeton falsifié ou destiné à un autre est refusé', async ()
   assert.equal((await agit({ action: 'google-retour', jeton: signe(ana) })).status, 401)
   assert.equal((await etat()).etat, 'vide')
 })
+
+// --- Page client, agenda, vocaux -------------------------------------------------
+import * as partage from '../api/partage.ts'
+import * as agenda from '../api/agenda.ts'
+const CLE = 'a'.repeat(32)
+const suivi = async (cle: string) => { const r = await partage.GET(requete(`/api/partage?cle=${cle}`)); return { status: r.status, d: (await r.json()) as any } }
+const repond = async (corps: object) => { const r = await partage.POST(requete('/api/partage', { corps: { cle: CLE, ...corps } })); return { status: r.status, d: (await r.json()) as any } }
+
+test('page client : seul ce qui est partagé sort, et la validation revient à l’équipe', async () => {
+  const u = await duo()
+  await envoie(u.a, [
+    { id: 'p', kind: 'projet', set: { name: 'Resto', stage: 'test', color: 1, notes: 'SECRET-NOTES', partage: CLE, 'k/2027-01/ca': 1200 } },
+    { id: 'v', kind: 'tache', set: { title: 'Vidéo', status: 'a-valider', projet: 'p', client: true, note: 'SECRET-DETAIL', apercu: 'https://x.fr/v', who: [], pos: 1 } },
+    { id: 'r', kind: 'tache', set: { title: 'Bilan', status: 'a-valider', projet: 'p', client: true, repeat: 'mois', who: [], pos: 2 } },
+    { id: 'c', kind: 'tache', set: { title: 'SECRET-TACHE', status: 'a-valider', projet: 'p', who: [], pos: 3 } },
+    { id: 'm', kind: 'message', set: { text: 'SECRET-MESSAGE', projet: 'p' } },
+  ])
+  const s = await suivi(CLE)
+  assert.deepEqual(s.d.taches.map((t: any) => t.titre), ['Vidéo', 'Bilan'])
+  assert.ok(!/SECRET|1200/.test(JSON.stringify(s.d)))
+  assert.equal((await repond({ action: 'valide', tache: 'c' })).status, 404)
+  assert.equal((await repond({ action: 'retour', tache: 'v' })).status, 400)
+  assert.equal((await repond({ action: 'retour', tache: 'v', texte: 'Logo plus grand' })).d.taches.find((t: any) => t.id === 'v').etat, 'en-cours')
+  assert.equal((await repond({ action: 'valide', tache: 'v' })).status, 409)
+  await envoie(u.b, [{ id: 'v', kind: 'tache', set: { status: 'a-valider' } }])
+  assert.equal((await repond({ action: 'valide', tache: 'v' })).d.part > 0, true)
+  assert.equal((await repond({ action: 'valide', tache: 'r' })).status, 200)
+  assert.equal((await repond({ action: 'valide', tache: 'r' })).status, 409)
+  const { items } = await lit(u.a)
+  const v = items.find((i: any) => i.id === 'v')
+  assert.deepEqual([v.data.status, v.data.doneBy], ['fait', 'client'])
+  assert.equal(items.find((i: any) => i.id === 'r').data.status, 'a-valider')
+  assert.ok(items.some((i: any) => i.kind === 'message' && i.by === 'client' && i.data.text === 'Modification demandée : Logo plus grand' && i.data.tache_de === 'v'))
+  await envoie(u.a, [{ id: 'p', kind: 'projet', set: { partage: null } }])
+  assert.equal((await suivi(CLE)).status, 404)
+  for (const c of ['', 'null', '%', 'b'.repeat(32)]) assert.equal((await suivi(c)).status, 404)
+  assert.equal((await envoie(u.a, [{ id: 'p', kind: 'projet', set: { partage: 'court' } }])).status, 400)
+})
+test('page client : les envois répétés sont freinés', async () => {
+  const u = await duo()
+  await envoie(u.a, [{ id: 'p', kind: 'projet', set: { name: 'P', partage: CLE } }])
+  for (let i = 0; i < 40; i++) assert.equal((await repond({ action: 'valide', tache: 'x' })).status, 404)
+  assert.equal((await repond({ action: 'valide', tache: 'x' })).status, 429)
+})
+test('agenda : lien secret, propre à chacun, et remplaçable', async () => {
+  const u = await duo()
+  await envoie(u.a, [
+    { id: 'p1', kind: 'point', set: { title: 'Point, lundi', date: '2027-01-04T10:00', duree: 45, repeat: 'semaine' } },
+    { id: 't1', kind: 'tache', set: { title: 'Pour Bob', status: 'a-faire', who: [u.idb], due: '2027-01-05' } },
+    { id: 't2', kind: 'tache', set: { title: 'Pour Ana', status: 'a-faire', who: [u.ida], due: '2027-01-05' } },
+  ])
+  const { d } = await agit({ action: 'agenda' }, u.b)
+  assert.equal((await agit({ action: 'agenda' }, u.b)).d.cle, d.cle)
+  const lis = (cle: string) => agenda.GET(requete(`/api/agenda?cle=${cle}`))
+  const t = await (await lis(d.cle)).text()
+  for (const x of ['DTSTART;TZID=Europe/Paris:20270104T100000', 'DTEND;TZID=Europe/Paris:20270104T104500', 'SUMMARY:Point\\, lundi', 'RRULE:FREQ=WEEKLY', 'DTSTART;VALUE=DATE:20270105', 'SUMMARY:Pour Bob']) assert.ok(t.includes(x), x)
+  assert.ok(!t.includes('Pour Ana'))
+  assert.ok(t.split('\r\n').every((l) => Buffer.byteLength(l) <= 75))
+  const neuf = await agit({ action: 'agenda', neuf: true }, u.b)
+  assert.equal((await lis(d.cle)).status, 404)
+  await agit({ action: 'retirer', membre: u.idb }, u.a)
+  assert.equal((await lis(neuf.d.cle)).status, 404)
+})
+test('chacun vote et compte son temps pour lui-même', async () => {
+  const u = await duo()
+  await envoie(u.a, [{ id: 'i', kind: 'idee', set: { title: 'X', etat: 'ouverte' } }, { id: 'h', kind: 'temps', set: { who: u.ida, date: '2027-01-04', min: 30 } }])
+  assert.equal((await envoie(u.b, [{ id: 'i', kind: 'idee', set: { [`v/${u.idb}`]: true } }])).status, 200)
+  assert.equal((await envoie(u.b, [{ id: 'i', kind: 'idee', set: { [`v/${u.ida}`]: false } }])).status, 403)
+  assert.equal((await envoie(u.b, [{ id: 'h', kind: 'temps', set: { min: 1 } }])).status, 403)
+  assert.equal((await envoie(u.b, [{ id: 'h', kind: 'temps', del: true }])).status, 403)
+  assert.equal((await envoie(u.b, [{ id: 'h2', kind: 'temps', set: { who: u.ida, date: '2027-01-04', min: 1 } }])).status, 403)
+})
+test('un message vocal se lit par morceaux', async () => {
+  const u = await duo()
+  const r = await fichiers.POST(requete('/api/fichiers?nom=v.webm', { brut: '0123456789', type: 'audio/webm;codecs=opus', cookie: u.a }))
+  const { id } = (await r.json()) as any
+  const lis = (range?: string) => { const q = requete(`/api/fichiers?id=${id}`, { cookie: u.a }); if (range) q.headers.set('range', range); return fichiers.GET(q) }
+  const g = await lis('bytes=2-4')
+  assert.deepEqual([g.status, await g.text(), g.headers.get('content-range'), g.headers.get('content-type')], [206, '234', 'bytes 2-4/10', 'audio/webm'])
+  assert.equal(await (await lis('bytes=7-')).text(), '789')
+  assert.equal((await lis('bytes=20-')).status, 416)
+  assert.equal((await lis()).status, 200)
+})

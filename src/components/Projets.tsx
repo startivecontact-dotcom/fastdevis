@@ -1,16 +1,26 @@
 import { Archive, ArchiveRestore, CalendarPlus, Columns3, ExternalLink, FolderPlus, LayoutList, Lightbulb, Plus, Trash2, X, MessageCircle } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { heure, jour, mois, moisCourt, proche } from '../lib/dates.ts'
-import { activite, avancement, aVenir, creeProjet, equipeDe, membres, messages, MODELES, nonLus, points, projets } from '../lib/metier.ts'
+import { activite, avancement, aVenir, clients, creeProjet, equipeDe, euros, membres, messages, MODELES, nonLus, points, projets } from '../lib/metier.ts'
 import { liste, modifie, relit, session, un } from '../lib/store.ts'
 import { ETAPES, type Projet, type Stage } from '../lib/types.ts'
 import { dis, suis, va } from '../lib/ui-etat.ts'
 import { Nouvelles } from './Accueil.tsx'
 import { Fil } from './Discussion.tsx'
+import { PartageProjet } from './Partage.tsx'
+import { Planning } from './Planning.tsx'
 import { Ajout, Listes, Tableau } from './Taches.tsx'
+import { TempsProjet } from './Temps.tsx'
 import { Avatars, Barre, Champ, Disque, Echeance, efface, Feuille, Segments, Vide } from './ui.tsx'
 
 const TEINTES = 8
+
+/** Sur téléphone, Projets, Clients et Idées partagent la même entrée du menu. */
+export const OngletsTel = ({ ici }: { ici: 'projets' | 'clients' | 'idees' }) => (
+  <nav className="onglets tel-seul" aria-label="Rubriques">
+    {([['projets', 'Projets'], ['clients', 'Clients'], ['idees', 'Idées']] as const).map(([k, n]) => <a key={k} href={`#/${k}`} aria-current={ici === k ? 'page' : undefined}>{n}</a>)}
+  </nav>
+)
 
 export function NouveauProjet({ ferme }: { ferme: () => void }) {
   const [name, setName] = useState('')
@@ -86,10 +96,14 @@ function Carte({ p }: { p: Projet }) {
 export function Projets({ nouveau }: { nouveau: () => void }) {
   const l = projets()
   const arch = liste('projet').filter((p) => p.data.archived)
+  const [vue, setVue] = useState<'cartes' | 'planning'>('cartes')
+  const tri = ETAPES.flatMap((s) => l.filter((p) => p.data.stage === s.id))
   return (
     <>
+      <OngletsTel ici="projets" />
       <div className="titre-page">
         <h1>Projets</h1>
+        {l.length > 0 && <Segments nom="Affichage" valeur={vue} pose={setVue} options={[{ id: 'cartes', nom: 'Cartes' }, { id: 'planning', nom: 'Planning' }]} />}
         <button className="btn" onClick={nouveau}><Plus size={17} /> Nouveau projet</button>
       </div>
       {!l.length && (
@@ -100,9 +114,7 @@ export function Projets({ nouveau }: { nouveau: () => void }) {
           </Vide>
         </section>
       )}
-      <div className="grille-projets">
-        {ETAPES.flatMap((s) => l.filter((p) => p.data.stage === s.id)).map((p) => <Carte key={p.id} p={p} />)}
-      </div>
+      {vue === 'planning' && l.length > 0 ? <Planning l={tri} /> : <div className="grille-projets">{tri.map((p) => <Carte key={p.id} p={p} />)}</div>}
       {arch.length > 0 && (
         <details className="carte plie">
           <summary>Archivés <span>{arch.length}</span></summary>
@@ -207,7 +219,6 @@ function Infos({ p }: { p: Projet }) {
   const today = jour()
   const m3 = [0, 1, 2].map((i) => { const d = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - i, 1); return jour(d).slice(0, 7) })
   const chiffre = (m: string, k: string) => (p.data[`k/${m}/${k}`] ?? null) as number | null
-  const euros = (n: number) => n.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
   const fichiers = messages(p.id).flatMap((x) => x.data.fichiers ?? [])
   return (
     <div className="deux">
@@ -218,6 +229,10 @@ function Infos({ p }: { p: Projet }) {
           <label>En une phrase<Champ ligne valeur={p.data.pitch ?? ''} pose={(pitch) => modifie(p, { pitch })} aria-label="Description courte" placeholder="Ce que ça fait, et pour qui" maxLength={200} /></label>
           <div className="cote">
             <label>Étape<select value={p.data.stage} onChange={(e) => modifie(p, { stage: e.target.value as Stage })}>{ETAPES.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}</select></label>
+            <label>Client<select value={liste('client').find((c) => c.data.projet === p.id)?.id ?? ''} onChange={(e) => { for (const c of liste('client')) if (c.id === e.target.value) modifie(c, { projet: p.id }); else if (c.data.projet === p.id) modifie(c, { projet: null }) }}><option value="">Aucun, c’est à nous</option>{clients().map((c) => <option key={c.id} value={c.id}>{c.data.name}</option>)}</select></label>
+          </div>
+          <div className="cote">
+            <label>Début<input type="date" value={p.data.debut ?? jour(p.at)} onChange={(e) => modifie(p, { debut: e.target.value || null })} /></label>
             <label>Date visée<input type="date" value={p.data.due ?? ''} onChange={(e) => modifie(p, { due: e.target.value || null })} /></label>
           </div>
           <div className="teintes">{Array.from({ length: TEINTES }, (_, i) => <button key={i} className={`t${i}`} aria-pressed={i === p.data.color} aria-label={`Couleur ${i + 1}`} onClick={() => modifie(p, { color: i })} />)}</div>
@@ -228,6 +243,7 @@ function Infos({ p }: { p: Projet }) {
         </section>
       </div>
       <aside className="pile-v">
+        <PartageProjet p={p} />
         <section className="carte">
           <h2>Liens utiles</h2>
           <ul className="petite-liste">
@@ -263,6 +279,7 @@ function Infos({ p }: { p: Projet }) {
           </table>
           {chiffre(m3[0], 'ca') != null && <p className="aide">Il reste {euros((chiffre(m3[0], 'ca') ?? 0) - (chiffre(m3[0], 'frais') ?? 0))} ce mois-ci après les frais.</p>}
         </section>
+        <TempsProjet p={p} />
         {fichiers.length > 0 && <section className="carte"><h2>Fichiers <span>{fichiers.length}</span></h2><p className="aide">Envoyés dans la discussion.</p><a className="btn doux large" href={`#/projet/${p.id}/discussion`}>Voir la discussion</a></section>}
         {activite(p.id).length > 0 && <section className="carte"><h2>Activité</h2><Nouvelles l={activite(p.id).slice(0, 8)} /></section>}
         <div className="fin-projet">

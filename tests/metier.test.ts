@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { grille, proche, suivante } from '../src/lib/dates.ts'
-import { lire } from '../src/lib/saisie.ts'
+import { lire, lireDuree, lireNombre } from '../src/lib/saisie.ts'
 import { avis, mentions, morning } from '../server/notif.ts'
 
 const M = [{ id: 'l', name: 'Léa' }, { id: 'k', name: 'Karim' }]
@@ -53,5 +53,12 @@ test('résumé du matin', () => {
   const i = (data: any, kind = 'tache') => ({ kind, data })
   const items = [i({ who: ['a'], due: '2027-01-04', status: 'a-faire' }), i({ who: ['a'], due: '2027-01-02', status: 'en-cours' }), i({ who: ['a'], due: '2027-01-01', status: 'fait' }), i({ title: 'Point', date: '2027-01-04T10:00' }, 'point')]
   assert.equal(morning(items, 'a', '2027-01-04')!.body, '1 tâche aujourd’hui · 1 en retard · Point à 10:00')
+  assert.equal(morning([i({ etat: 'devis', relance: '2027-01-03' }, 'client'), i({ etat: 'paye', relance: '2027-01-03' }, 'client'), i({ etat: 'devis', relance: '2027-01-03', who: ['b'] }, 'client')], 'a', '2027-01-04')!.body, '1 client à relancer')
   assert.equal(morning([], 'a', '2027-01-04'), null)
+})
+
+test('durées et montants écrits à la française', () => {
+  assert.deepEqual(['1h30', '1 h 30', '45', '45 min', '1:15', '1,5 h', '2h'].map(lireDuree), [90, 90, 45, 45, 75, 90, 120])
+  for (const t of ['', '0', 'abc', '30h', '-5', '1h30x']) assert.equal(lireDuree(t), null, t)
+  assert.deepEqual(['1 200 €', '12,50', '1200', '', 'dix'].map(lireNombre), [1200, 12.5, 1200, null, null])
 })

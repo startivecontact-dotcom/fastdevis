@@ -232,7 +232,10 @@ export async function connecte(m: { id: string; role: 'chef' | 'membre'; email: 
 export function demo(moi: string, graine: () => Item[]) {
   etat = { mode: 'demo', moi, role: 'chef', email: '', espace: 'Startive', horsLigne: false }
   const s = relit<{ items: Item[] }>(cle())
-  base = new Map((s?.items ?? graine()).map((i) => [i.id, i]))
+  // Une démo commencée avant l'arrivée des nouvelles rubriques en reçoit les exemples.
+  const neuf = ['client', 'idee', 'objectif', 'temps']
+  const ajout = s && !s.items.some((i) => neuf.includes(i.kind)) ? graine().filter((i) => neuf.includes(i.kind)) : []
+  base = new Map((s ? [...s.items, ...ajout] : graine()).map((i) => [i.id, i]))
   vue = base
   file = []
   vol = []

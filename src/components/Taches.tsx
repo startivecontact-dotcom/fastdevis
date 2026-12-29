@@ -1,4 +1,4 @@
-import { Ban, CheckCircle2, Flag, ListTree, MessageCircle, Plus, Repeat2 } from 'lucide-react'
+import { Ban, CheckCircle2, Eye, Flag, ListTree, MessageCircle, Plus, Repeat2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { proche } from '../lib/dates.ts'
 import { creeTache, etapes, membres, messages, nom, ordre, projets, statut } from '../lib/metier.ts'
@@ -11,7 +11,7 @@ import { Avatars, Coche, Echeance, Etiquette, Vide } from './ui.tsx'
 function Infos({ t, projet }: { t: Tache; projet?: boolean }) {
   const sous = etapes(t.id)
   const com = messages(t.id).length
-  const rien = !(projet && t.data.projet) && !t.data.due && !sous.length && !com && !t.data.block && !t.data.prio && !t.data.repeat && !t.data.tags?.length
+  const rien = !(projet && t.data.projet) && !t.data.due && !sous.length && !com && !t.data.block && !t.data.prio && !t.data.repeat && !t.data.tags?.length && !t.data.client
   if (rien) return null
   return (
     <span className="infos">
@@ -27,6 +27,7 @@ function Infos({ t, projet }: { t: Tache; projet?: boolean }) {
       )}
       <Echeance d={t.data.due} fini={t.data.status === 'fait'} />
       {t.data.repeat && <Repeat2 size={13} aria-label="Se répète" />}
+      {t.data.client && <Eye size={13} aria-label="Visible par le client" />}
       {projet && <Etiquette id={t.data.projet} />}
       {sous.length > 0 && (
         <span className="mini-info">

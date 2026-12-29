@@ -1,3 +1,4 @@
+import { cleValable } from '../src/lib/partage.ts'
 import type { Query } from './db.ts'
 import { Refus } from './http.ts'
 import type { Moi } from './comptes.ts'
@@ -17,7 +18,7 @@ export interface Item {
   at: number
 }
 
-const KINDS = ['projet', 'tache', 'etape', 'message', 'point', 'lu', 'membre']
+const KINDS = ['projet', 'tache', 'etape', 'message', 'point', 'lu', 'membre', 'client', 'idee', 'objectif', 'temps']
 const ID = /^[\w+:-]{1,80}$/
 
 const shape = (r: Record<string, any>): Item => ({ id: r.id, kind: r.kind, data: r.data, del: r.deleted, by: r.by, at: Number(r.at) })
@@ -81,6 +82,10 @@ export async function check(q: Query, me: Moi, raw: unknown) {
       }
     }
     if (o.kind === 'lu' && o.id !== `lu-${me.id}`) throw new Refus('Changement illisible.', 403)
+    if (o.kind === 'projet' && o.set!.partage != null && !cleValable(o.set!.partage)) throw new Refus('Changement illisible.')
+    // Chacun ne vote et ne compte son temps que pour lui-même.
+    if (o.kind === 'idee' && Object.keys(o.set!).some((k) => k.startsWith('v/') && k !== `v/${me.id}`)) throw new Refus('Vous ne pouvez voter que pour vous.', 403)
+    if (o.kind === 'temps' && ((old && old.data.who !== me.id) || (o.set!.who ?? me.id) !== me.id)) throw new Refus('Ce temps a été noté par quelqu’un d’autre.', 403)
     // Le texte d'un message n'appartient qu'à son auteur ; les autres peuvent réagir, épingler ou en faire une tâche.
     if (o.kind === 'message' && old && old.by !== me.id) {
       const allowed = Object.keys(o.set!).every((k) => k === 'pin' || k === 'tache' || (k.startsWith('r/') && k.endsWith(`/${me.id}`)))

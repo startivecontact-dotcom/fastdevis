@@ -1,15 +1,19 @@
-import { Bell, CalendarDays, CloudOff, FolderKanban, Home, MessagesSquare, Plus, Search, X } from 'lucide-react'
+import { Bell, CalendarDays, CloudOff, FolderKanban, Handshake, Home, Lightbulb, MessagesSquare, Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Accueil } from './components/Accueil.tsx'
 import { Agenda } from './components/Agenda.tsx'
+import { Clients } from './components/Clients.tsx'
 import { Discussions } from './components/Discussions.tsx'
 import { Entree } from './components/Entree.tsx'
 import { FicheTache } from './components/FicheTache.tsx'
+import { Idees } from './components/Idees.tsx'
+import { PageSuivi } from './components/Partage.tsx'
 import { NouveauPoint, PagePoint } from './components/Points.tsx'
 import { NouveauProjet, PageProjet, Projets } from './components/Projets.tsx'
 import { Recherche } from './components/Recherche.tsx'
 import { Reglages } from './components/Reglages.tsx'
 import { Ajout } from './components/Taches.tsx'
+import { Chrono } from './components/Temps.tsx'
 import { Avatar, Feuille } from './components/ui.tsx'
 import { ilya } from './lib/dates.ts'
 import { graine } from './lib/demo.ts'
@@ -79,6 +83,7 @@ export function App() {
     remplace('')
   }
 
+  if (a.route === 'suivi') return <><PageSuivi key={a.args[0]} cle={a.args[0] ?? ''} /><Toasts /></>
   if (s.mode === 'attente' || (jeton && !sansBase))
     return (
       <>
@@ -130,17 +135,20 @@ function Espace({ sortir, sansBase }: { sortir: () => void; sansBase: boolean })
     return () => window.removeEventListener('keydown', f)
   }, [])
 
-  const liens = [
+  const liens: { r: string; nom: string; I: typeof Home; n: number; pc?: boolean }[] = [
     { r: '', nom: 'Accueil', I: Home, n: 0 },
     { r: 'projets', nom: 'Projets', I: FolderKanban, n: 0 },
+    { r: 'clients', nom: 'Clients', I: Handshake, n: 0, pc: true },
+    { r: 'idees', nom: 'Idées', I: Lightbulb, n: 0, pc: true },
     { r: 'discussions', nom: 'Discussions', I: MessagesSquare, n: total },
     { r: 'agenda', nom: 'Agenda', I: CalendarDays, n: 0 },
   ]
+  const tel = liens.filter((x) => !x.pc).map((x) => ({ ...x, aussi: x.r === 'projets' ? ['clients', 'idees'] : [] }))
   const ici = (r: string) => (a.route === r || (r === 'projets' && a.route === 'projet') || (r === 'agenda' && a.route === 'point') ? ('page' as const) : undefined)
   const onglet = (['discussion', 'points', 'infos'] as const).find((o) => o === a.args[1]) ?? 'taches'
   const projetIci = a.route === 'projet' ? a.args[0] : null
-  const nav = liens.map(({ r, nom: n, I, n: c }) => (
-    <a key={r} href={`#/${r}`} aria-current={ici(r)}><I size={20} aria-hidden /><span>{n}</span>{c > 0 && <span className="compteur">{c}</span>}</a>
+  const nav = (l: { r: string; nom: string; I: typeof Home; n: number; aussi?: string[] }[]) => l.map(({ r, nom: n, I, n: c, aussi }) => (
+    <a key={r} href={`#/${r}`} aria-current={aussi?.includes(a.route) ? 'page' : ici(r)}><I size={20} aria-hidden /><span>{n}</span>{c > 0 && <span className="compteur">{c}</span>}</a>
   ))
   return (
     <div className={`app r-${a.route || 'accueil'}`}>
@@ -148,7 +156,7 @@ function Espace({ sortir, sansBase }: { sortir: () => void; sansBase: boolean })
         <a href="#/" className="logo"><img src="/logo.svg" alt="Startive, accueil" /></a>
         <button className="btn large ajouter" onClick={() => setOuvert({ quoi: 'ajout' })}><Plus size={17} /> Nouvelle tâche</button>
         <p className="groupe">Menu</p>
-        <nav aria-label="Menu principal">{nav}</nav>
+        <nav aria-label="Menu principal">{nav(liens)}</nav>
         <p className="groupe">Projets <button className="icone" onClick={nouveau} aria-label="Nouveau projet"><Plus size={15} /></button></p>
         <nav className="menu-projets" aria-label="Projets">
           {projets().map((p) => (
@@ -161,14 +169,17 @@ function Espace({ sortir, sansBase }: { sortir: () => void; sansBase: boolean })
         <header className="tete">
           <a href="#/" className="logo-tel"><img src="/logo.svg" alt="Startive, accueil" /></a>
           <button className="chercher" onClick={() => setOuvert({ quoi: 'recherche' })}><Search size={18} aria-hidden /><span>Chercher une tâche, un message…</span></button>
+          <Chrono />
           <button className="icone rond-b" onClick={() => setOuvert({ quoi: 'avis' })} aria-label={`Notifications${cloche.neufs ? `, ${cloche.neufs} nouvelles` : ''}`}><Bell size={18} />{cloche.neufs > 0 && <span className="compteur">{cloche.neufs}</span>}</button>
           <a href="#/reglages" className="moi-tel" aria-label="Équipe et réglages"><Avatar id={s.moi} /></a>
         </header>
         {s.mode === 'demo' && <p className="bandeau">Mode démo : rien n’est partagé, tout reste sur cet appareil. <button onClick={() => (sansBase ? setOuvert({ quoi: 'relier' }) : sortir())}>{sansBase ? 'Activer pour mon équipe' : 'Créer mon espace'}</button></p>}
         {s.horsLigne && <p className="bandeau hors" role="status"><CloudOff size={15} aria-hidden /> Pas de connexion. Continuez, tout sera envoyé au retour du réseau.</p>}
-        <main key={a.page}>
+        <main key={a.route === 'clients' ? 'clients' : a.page}>
           {a.route === 'projets' ? <Projets nouveau={nouveau} />
             : a.route === 'projet' ? <PageProjet key={projetIci} id={a.args[0]} onglet={onglet} planifie={planifie} />
+            : a.route === 'clients' ? <Clients id={a.args[0]} />
+            : a.route === 'idees' ? <Idees />
             : a.route === 'discussions' ? <Discussions canal={a.args[0]} />
             : a.route === 'agenda' ? <Agenda planifie={(d) => planifie(undefined, d)} />
             : a.route === 'point' ? <PagePoint id={a.args[0]} />
@@ -177,9 +188,9 @@ function Espace({ sortir, sansBase }: { sortir: () => void; sansBase: boolean })
         </main>
       </div>
       <nav className="barre-bas" aria-label="Menu principal">
-        {nav.slice(0, 2)}
+        {nav(tel.slice(0, 2))}
         <button className="plus" onClick={() => setOuvert({ quoi: 'ajout' })} aria-label="Nouvelle tâche"><Plus size={24} /></button>
-        {nav.slice(2)}
+        {nav(tel.slice(2))}
       </nav>
       {a.tache && a.route !== 'tache' && <FicheTache key={a.tache} id={a.tache} />}
       {ouvert?.quoi === 'projet' && <NouveauProjet ferme={ferme} />}

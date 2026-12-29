@@ -6,6 +6,7 @@ import { cree, modifie, un, useStore } from '../lib/store.ts'
 import { PRIORITES, REPETE, STATUTS, type Repeat, type Tache } from '../lib/types.ts'
 import { copie, fermeTache } from '../lib/ui-etat.ts'
 import { Fil } from './Discussion.tsx'
+import { TempsTache } from './Temps.tsx'
 import { Champ, Coche, efface, Feuille, Personnes, Segments, Vide } from './ui.tsx'
 
 /** Liste à cocher : sous-tâches, ordre du jour, décisions. */
@@ -132,8 +133,17 @@ function Corps({ t }: { t: Tache }) {
 
       <h3>Détails</h3>
       <Champ className="zone" valeur={t.data.note ?? ''} pose={(note) => modifie(t, { note })} placeholder="Ajoutez le contexte, un lien, ce qui est attendu…" aria-label="Détails" />
+      {un('projet', t.data.projet)?.data.partage && (
+        <div className="pour-client">
+          <label><input type="checkbox" checked={!!t.data.client} onChange={() => modifie(t, { client: !t.data.client })} /> Visible par le client</label>
+          {t.data.client && <Champ ligne className="zone" valeur={t.data.apercu ?? ''} pose={(v) => modifie(t, { apercu: v.trim() })} placeholder="Lien à lui montrer (facultatif)" aria-label="Lien à montrer au client" maxLength={500} />}
+          {t.data.client && t.data.status === 'a-valider' && !t.data.accord && <small>Le client peut maintenant valider ou demander une modification.</small>}
+          {t.data.accord && <small className="oui">Validé par le client {ilya(t.data.accord)}</small>}
+        </div>
+      )}
       <h3>Étapes</h3>
       <Etapes de={t.id} place="Ajouter une étape" />
+      <TempsTache t={t} />
       <h3>Étiquettes</h3>
       <Champ
         ligne
@@ -163,7 +173,7 @@ export function FicheTache({ id }: { id: string }) {
       </Feuille>
     )
   const double = () => {
-    const { doneAt: _a, doneBy: _b, ...d } = t.data
+    const { doneAt: _a, doneBy: _b, accord: _c, ...d } = t.data
     const n = cree('tache', { ...d, title: `${t.data.title} (copie)`, status: 'a-faire', pos: -Date.now() })
     for (const e of etapes(t.id)) cree('etape', { ...e.data, de: n, done: false })
     fermeTache()

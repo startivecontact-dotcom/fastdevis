@@ -1,13 +1,14 @@
-import { ArrowDown, ArrowUp, CornerUpLeft, ListPlus, MessagesSquare, Paperclip, Pencil, Pin, SmilePlus, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CornerUpLeft, ListPlus, MessagesSquare, Mic, Paperclip, Pencil, Pin, SmilePlus, Trash2, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { horloge, jour, proche } from '../lib/dates.ts'
 import { envoieFichier, urlFichier } from '../lib/fichiers.ts'
-import { enTache, marque, membres, messages, nom, nonLus } from '../lib/metier.ts'
+import { enTache, marque, membres, messages, nom, nonLus, resume } from '../lib/metier.ts'
 import { plat } from '../lib/saisie.ts'
 import { cree, modifie, session, un, useStore } from '../lib/store.ts'
 import type { Fichier, Message, Tache } from '../lib/types.ts'
 import { dis, ouvreTache, suis } from '../lib/ui-etat.ts'
 import { Avatar, efface, Vide, Zone } from './ui.tsx'
+import { Lecteur, Micro, peutParler } from './Voix.tsx'
 
 const EMOJIS = ['👍', '❤️', '🎉', '👀', '✅', '😂']
 
@@ -29,7 +30,9 @@ export function Texte({ t }: { t: string }) {
 const Pieces = ({ l }: { l: Fichier[] }) => (
   <div className="pieces">
     {l.map((f) =>
-      f.type.startsWith('image/') ? (
+      f.type.startsWith('audio/') ? (
+        <Lecteur key={f.id} f={f} />
+      ) : f.type.startsWith('image/') ? (
         <a key={f.id} href={urlFichier(f)} target="_blank" rel="noopener noreferrer">
           <img src={urlFichier(f)} alt={f.nom} loading="lazy" />
         </a>
@@ -69,7 +72,7 @@ function Bulle({ m, suite, repond, edite }: { m: Message; suite: boolean; repond
             <b>{nom(m.by)}</b> <time>{horloge(m.at)}</time>
           </p>
         )}
-        {cible && <p className="reponse">{nom(cible.by)} : {cible.data.text.slice(0, 90)}</p>}
+        {cible && <p className="reponse">{nom(cible.by)} : {resume(cible).slice(0, 90)}</p>}
         <div className="bulle-texte" onClick={(e) => !(e.target as Element).closest('a') && matchMedia('(hover: none)').matches && setMenu(!menu)}>
           {m.data.pin && <Pin size={13} className="epingle" aria-label="Épinglé" />}
           {m.data.text && <p><Texte t={m.data.text} />{m.data.edited && <small> (modifié)</small>}</p>}
@@ -100,7 +103,7 @@ function Bulle({ m, suite, repond, edite }: { m: Message; suite: boolean; repond
             <button onClick={fait(() => { const id = enTache(m); dis('Tâche créée', { action: { nom: 'Ouvrir', fait: () => ouvreTache(id) } }) })}><ListPlus size={16} /> En faire une tâche</button>
           )}
           {!m.data.tache_de && <button onClick={fait(() => modifie(m, { pin: !m.data.pin }))}><Pin size={16} /> {m.data.pin ? 'Désépingler' : 'Épingler'}</button>}
-          {m.by === moi && <button onClick={fait(edite)}><Pencil size={16} /> Modifier</button>}
+          {m.by === moi && m.data.text && <button onClick={fait(edite)}><Pencil size={16} /> Modifier</button>}
           {m.by === moi && <button className="danger" onClick={fait(() => efface(m, 'Message supprimé'))}><Trash2 size={16} /> Supprimer</button>}
         </div>
       )}
@@ -114,6 +117,7 @@ function Saisie({ canal, tache, rep, finRep, edite, finEdite }: { canal: string;
   const [v, setV] = useState(edite?.data.text ?? brouillons.get(canal) ?? '')
   const [pieces, setPieces] = useState<Fichier[]>([])
   const [charge, setCharge] = useState(0)
+  const [parle, setParle] = useState(false)
   const zone = useRef<HTMLDivElement>(null)
   const champ = () => zone.current!.querySelector('textarea')!
   const tactile = matchMedia('(hover: none)').matches
@@ -144,6 +148,16 @@ function Saisie({ canal, tache, rep, finRep, edite, finEdite }: { canal: string;
       }
     }
   }
+  const poste = (text: string, fichiers: Fichier[]) => {
+    cree('message', {
+      text,
+      projet: tache ? (tache.data.projet ?? null) : canal === 'equipe' ? null : canal,
+      ...(tache ? { tache_de: tache.id } : {}),
+      ...(fichiers.length ? { fichiers } : {}),
+      ...(rep ? { rep: rep.id } : {}),
+    })
+    finRep()
+  }
   const envoie = () => {
     const text = v.trim()
     if ((!text && !pieces.length) || charge) return
@@ -151,23 +165,16 @@ function Saisie({ canal, tache, rep, finRep, edite, finEdite }: { canal: string;
       if (text && text !== edite.data.text) modifie(edite, { text, edited: true })
       return finEdite()
     }
-    cree('message', {
-      text,
-      projet: tache ? (tache.data.projet ?? null) : canal === 'equipe' ? null : canal,
-      ...(tache ? { tache_de: tache.id } : {}),
-      ...(pieces.length ? { fichiers: pieces } : {}),
-      ...(rep ? { rep: rep.id } : {}),
-    })
+    poste(text, pieces)
     setV('')
     setPieces([])
     brouillons.delete(canal)
-    finRep()
   }
   return (
     <div className="saisie" ref={zone} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { if (e.dataTransfer.files.length) { e.preventDefault(); void joindre(e.dataTransfer.files) } }}>
       {(rep || edite) && (
         <p className="contexte">
-          <span>{edite ? 'Modifier le message' : `Réponse à ${nom(rep!.by)} : ${rep!.data.text.slice(0, 60)}`}</span>
+          <span>{edite ? 'Modifier le message' : `Réponse à ${nom(rep!.by)} : ${resume(rep!).slice(0, 60)}`}</span>
           <button className="icone" onClick={edite ? finEdite : finRep} aria-label="Annuler"><X size={15} /></button>
         </p>
       )}
@@ -184,7 +191,8 @@ function Saisie({ canal, tache, rep, finRep, edite, finEdite }: { canal: string;
           {charge > 0 && <span>Envoi en cours…</span>}
         </div>
       )}
-      <div className="saisie-ligne">
+      {parle && <Micro ferme={() => setParle(false)} fait={(f) => { poste('', [f]); setParle(false) }} />}
+      <div className="saisie-ligne" hidden={parle}>
         {!edite && (
           <label className="icone" title="Joindre un fichier">
             <Paperclip size={18} />
@@ -203,9 +211,13 @@ function Saisie({ canal, tache, rep, finRep, edite, finEdite }: { canal: string;
           }}
           onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void joindre([...e.clipboardData.files]) } }}
         />
+        {!edite && !v.trim() && !pieces.length && !charge && peutParler() ? (
+          <button className="envoi" onClick={() => setParle(true)} aria-label="Enregistrer un message vocal"><Mic size={18} /></button>
+        ) : (
         <button className="envoi" onClick={envoie} disabled={(!v.trim() && !pieces.length) || charge > 0} aria-label="Envoyer">
           <ArrowUp size={18} />
         </button>
+        )}
       </div>
     </div>
   )
@@ -241,7 +253,7 @@ export function Fil({ canal, tache, court }: { canal: string; tache?: Tache; cou
       {pins.length > 0 && (
         <details className="pins">
           <summary><Pin size={14} aria-hidden /> {pins.length} épinglé{pins.length > 1 ? 's' : ''}</summary>
-          <ul>{pins.map((m) => <li key={m.id}><b>{nom(m.by)}</b> <Texte t={m.data.text} /></li>)}</ul>
+          <ul>{pins.map((m) => <li key={m.id}><b>{nom(m.by)}</b> <Texte t={resume(m)} /></li>)}</ul>
         </details>
       )}
       <div className="fil-messages" ref={boite} onScroll={(e) => { const b = e.currentTarget; setBas(b.scrollHeight - b.scrollTop - b.clientHeight < 80) }}>

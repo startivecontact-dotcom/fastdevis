@@ -7,6 +7,7 @@ const SCHEMA = [
   `create table if not exists spaces (id text primary key, name text not null, rev bigint not null default 0, created_at timestamptz not null default now())`,
   `create table if not exists members (id text primary key, space text not null, email text not null unique, hash text not null, rescue text, role text not null, active boolean not null default true, created_at timestamptz not null default now())`,
   `alter table members add column if not exists google text unique`,
+  `alter table members add column if not exists flux text unique`,
   `create table if not exists sessions (token text primary key, member text not null, expires_at timestamptz not null)`,
   `create table if not exists invites (token text primary key, space text not null, member text, created_by text not null, expires_at timestamptz not null, used_at timestamptz)`,
   `create table if not exists items (space text not null, id text not null, kind text not null, data jsonb not null, rev bigint not null, deleted boolean not null default false, by text not null, at bigint not null, primary key (space, id))`,

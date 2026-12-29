@@ -65,6 +65,14 @@ async function brake(q: Query, req: Request, email: string) {
   return () => q(`delete from attempts where key = $1`, [keys[0]])
 }
 
+/** Limite le nombre d'actions par quart d'heure pour une même clé. */
+export async function freine(q: Query, key: string, max: number) {
+  await q(`delete from attempts where at < now() - interval '15 minutes'`)
+  const [r] = await q(`select count(*)::int as n from attempts where key = $1`, [key])
+  if (r.n >= max) throw new Refus('Trop d’actions d’un coup. Patientez quelques minutes.', 429)
+  await q(`insert into attempts (key) values ($1)`, [key])
+}
+
 const cookie = (token: string, req: Request, age: number, nom = COOKIE) =>
   `${nom}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${(req.headers.get('x-forwarded-proto') ?? '').startsWith('https') ? '; Secure' : ''}`
 
@@ -227,6 +235,14 @@ export const actions: Record<string, (req: Request, b: Record<string, any>) => P
     const t = tokenOf(req)
     if (t) await q(`delete from sessions where token = $1`, [sha(t)])
     return { data: {}, cookie: cookie('', req, 0) }
+  },
+  /** Lien d'agenda personnel. `neuf` coupe l'ancien. */
+  async agenda(req, b) {
+    const me = await need(req)
+    const q = await db()
+    const cle = randomBytes(24).toString('base64url')
+    const [m] = await q(b.neuf ? `update members set flux = $1 where id = $2 returning flux` : `update members set flux = coalesce(flux, $1) where id = $2 returning flux`, [cle, me.id])
+    return { data: { cle: m.flux } }
   },
   async inviter(req) {
     const me = await need(req)

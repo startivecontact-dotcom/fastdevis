@@ -64,3 +64,17 @@ export function lire(text: string, membres: Nom[], projets: Nom[], today = jour(
   out.title = s.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim()
   return out
 }
+
+/** « 1h30 », « 45 », « 45 min », « 1:15 », « 1,5 h » en minutes ; null si ce n'est pas une durée. */
+export function lireDuree(s: string): number | null {
+  const v = s.trim().toLowerCase().replace(',', '.').replace(/\s+/g, '')
+  const m = /^(?:(\d+(?:\.\d+)?)(?:h|:)(\d{1,2})?(?:m|min)?|(\d+)(?:m|min)?)$/.exec(v)
+  if (!m) return null
+  const n = m[3] ? Number(m[3]) : Math.round(Number(m[1]) * 60) + Number(m[2] ?? 0)
+  return n > 0 && n <= 24 * 60 ? n : null
+}
+/** « 1 200 », « 1200 € », « 12,50 ». */
+export function lireNombre(s: string): number | null {
+  const v = s.replace(/[\s\u00a0\u202f€]/g, '').replace(',', '.')
+  return v && Number.isFinite(Number(v)) ? Number(v) : null
+}
